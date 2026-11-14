@@ -231,35 +231,38 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 ## Batch 5 — Hapus Modul Supplier dari Admin
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** menghapus modul Pengrajin & Bahan dari UI admin tanpa merusak Supabase/PDP.
 
 **Tasks:**
-- [ ] Hapus route `/craftsmen` dan import `Craftsmen` dari `App.tsx`.
-- [ ] Hapus menu “Pengrajin & Bahan” dari `Sidebar.tsx`.
-- [ ] Hapus `admin-dashboard/src/pages/Craftsmen.tsx` setelah tidak direferensikan.
-- [ ] Hapus sheet supplier/raw material dari export `Dashboard.tsx`.
-- [ ] Hapus/ubah link vendor di `Notifications.tsx`.
-- [ ] Cari semua referensi `craftsmen|raw_materials|pengrajin|supplier`.
-- [ ] Jangan drop tabel Supabase.
-- [ ] Jangan merusak PDP yang membaca `raw_materials`.
+- [x] Hapus route `/craftsmen` dan import `Craftsmen` dari `App.tsx`.
+- [x] Hapus menu “Pengrajin & Bahan” dari `Sidebar.tsx`.
+- [x] Hapus `admin-dashboard/src/pages/Craftsmen.tsx` setelah tidak direferensikan.
+- [x] Hapus sheet supplier/raw material dari export `Dashboard.tsx`.
+- [x] Verifikasi `Notifications.tsx` (tidak ada referensi vendor/supplier).
+- [x] Cari semua referensi `craftsmen|raw_materials|pengrajin|supplier`.
+- [x] Jangan drop tabel Supabase.
+- [x] Jangan merusak PDP yang membaca `raw_materials`.
 
 **Acceptance:**
-- [ ] Admin tidak lagi menampilkan modul supplier.
-- [ ] Tidak ada route/menu/link mati.
-- [ ] Build/lint lulus.
-- [ ] PDP tetap berjalan.
+- [x] Admin tidak lagi menampilkan modul supplier.
+- [x] Tidak ada route/menu/link mati.
+- [x] Build/lint lulus.
+- [x] PDP tetap berjalan membaca `raw_materials`.
 
 **Verification:**
 - Command:
-- Result:
+  - `cd admin-dashboard; npm run lint; npm run build` -> 0 errors, build success (4.17s)
+  - `git grep -n 'raw_materials' ecommerce/src` -> read path PDP tetap utuh di `product/[id].astro`
+- Result: Pass
 
 **Notes:**
-- Tabel `craftsmen`, `raw_materials`, `craftsmen_material_logs` tetap ada.
-- Drop table hanya boleh dilakukan setelah fitur PDP dipensiunkan dan user setuju.
+- Rute, import, menu navigasi, dan file `Craftsmen.tsx` telah dihapus dari antarmuka admin.
+- Export Excel di Dashboard dirapikan menjadi 3 sheet fokus keuangan, produk, dan transaksi tanpa mock data vendor.
+- Tabel database `craftsmen`, `raw_materials`, dan `craftsmen_material_logs` tidak di-drop demi menjaga fungsi PDP.
 
-**Commit:** —
+**Commit:** c8678d3
 
 ---
 

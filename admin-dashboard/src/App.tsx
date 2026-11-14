@@ -10,7 +10,6 @@ import Orders from './pages/Orders';
 import Notifications from './pages/Notifications';
 import { Loader2, ShieldAlert, LogOut, RefreshCw } from 'lucide-react';
 
-import Craftsmen from './pages/Craftsmen';
 import BlogList from './pages/BlogList';
 import BlogEditor from './pages/BlogEditor';
 
@@ -136,7 +135,6 @@ function App() {
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="products" element={<Products />} />
           <Route path="orders" element={<Orders />} />
-          <Route path="craftsmen" element={<Craftsmen />} />
           <Route path="blog" element={<BlogList />} />
           <Route path="blog/new" element={<BlogEditor />} />
           <Route path="blog/edit/:id" element={<BlogEditor />} />

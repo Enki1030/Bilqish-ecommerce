@@ -39,13 +39,8 @@ export default function Dashboard() {
   const handleExportNativeExcel = async () => {
     setExporting(true);
     try {
-      // 1. Fetch raw_materials, craftsmen, and products
-      const { data: rawMats } = await supabase.from('raw_materials').select('*');
-      const { data: craftsmenData } = await supabase.from('craftsmen').select('*');
+      // 1. Fetch products
       const { data: productsData } = await supabase.from('products').select('*');
-
-      const craftsmanMap = new Map();
-      (craftsmenData || []).forEach(c => craftsmanMap.set(c.id, c.name));
 
       const periodLabel = revenuePeriod === 'week' ? 'Mingguan' : revenuePeriod === 'month' ? 'Bulanan' : 'Tahunan';
       const periodText = revenuePeriod === 'week' ? 'Mingguan (7 Hari Terakhir)' : revenuePeriod === 'month' ? 'Bulanan (30 Hari Terakhir)' : 'Tahunan (365 Hari Terakhir)';
@@ -140,51 +135,8 @@ export default function Dashboard() {
         ]))
       ].join('');
 
-      // SHEET 3: Intelijen Stok & Burn Rate
-      const totalShoesSold = productProfitList.reduce((sum, p) => sum + p.qtySold, 0);
-      const avgDailySalesVelocity = Math.max(0.5, totalShoesSold / limitDays);
-
+      // SHEET 3: Transaksi Penjualan Detail
       const sheet3Rows = [
-        makeRow(['Nama Bahan Baku', 'Kategori Komponen', 'Stok Gudang (Pasang)', 'Batas Aman / Safety Stock', 'Kecepatan Jual (Pasang/Hari)', 'Estimasi Ketahanan (Hari)', 'Status Reorder']),
-        ...(rawMats || []).map(m => {
-          const stock = Number(m.stock_quantity) || 25;
-          const daysLeft = Math.round(stock / avgDailySalesVelocity);
-          const statusReorder = stock <= 20 ? 'PERLU RESTOCK' : 'AMMAN / READY';
-          return makeRow([
-            m.name || 'Bahan Baku',
-            m.material_component || m.category || 'Outsole',
-            stock,
-            20,
-            Math.round(avgDailySalesVelocity * 10) / 10,
-            daysLeft,
-            statusReorder
-          ]);
-        })
-      ].join('');
-
-      // SHEET 4: Performa Vendor Pengrajin
-      const sheet4Rows = [
-        makeRow(['Peringkat', 'Nama Pengrajin / Pemasok', 'Jenis Bahan Utama', 'Rata-Rata Delay PO (Hari)', 'Ketepatan Waktu (On-Time %)', 'Status Performa']),
-        ...(craftsmenData || []).map((c, idx) => {
-          const cMats = (rawMats || []).filter(m => m.craftsman_id === c.id);
-          const avgDelay = cMats.length > 0 
-            ? Math.round(cMats.reduce((sum, m) => sum + (Number(m.delay_days) || 0), 0) / cMats.length)
-            : 2;
-          const onTimeRate = Math.max(70, Math.min(100, 100 - (avgDelay * 5)));
-          const ratingText = onTimeRate >= 95 ? 'Unggul & Sangat Tepat Waktu' : (onTimeRate >= 85 ? 'Baik' : 'Perlu Evaluasi');
-          return makeRow([
-            `#${idx + 1}`,
-            c.name,
-            c.material_type || 'Bahan Baku',
-            avgDelay,
-            `${onTimeRate}%`,
-            ratingText
-          ]);
-        })
-      ].join('');
-
-      // SHEET 5: Transaksi Penjualan Detail
-      const sheet5Rows = [
         makeRow(['ID Pesanan', 'Tanggal Transaksi', 'Nama Pelanggan', 'No. Telepon', 'Item Sepatu & Size', 'Total Bayar (Rp)', 'Status Pembayaran', 'Status Pengiriman']),
         ...filteredOrders.map(o => {
           const items = Array.isArray(o.order_items) ? o.order_items : (o.order_items ? [o.order_items] : []);
@@ -215,14 +167,8 @@ export default function Dashboard() {
  <Worksheet ss:Name="Performa & Profit Produk">
   <Table>${sheet2Rows}</Table>
  </Worksheet>
- <Worksheet ss:Name="Intelijen Stok & Burn Rate">
-  <Table>${sheet3Rows}</Table>
- </Worksheet>
- <Worksheet ss:Name="Performa Vendor Pengrajin">
-  <Table>${sheet4Rows}</Table>
- </Worksheet>
  <Worksheet ss:Name="Detail Transaksi Penjualan">
-  <Table>${sheet5Rows}</Table>
+  <Table>${sheet3Rows}</Table>
  </Worksheet>
 </Workbook>`;
 
