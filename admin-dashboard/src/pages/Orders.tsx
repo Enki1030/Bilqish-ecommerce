@@ -34,23 +34,6 @@ export default function Orders() {
     setActiveSubTab('all');
   }, [activeMainTab]);
 
-  const getAdminSessionStartTime = () => {
-    const stored = localStorage.getItem('ballqish_admin_login_time');
-    const now = Date.now();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-
-    if (!stored) {
-      localStorage.setItem('ballqish_admin_login_time', now.toString());
-      return now;
-    }
-    const loginTime = Number(stored);
-    if (now - loginTime >= TWENTY_FOUR_HOURS) {
-      localStorage.setItem('ballqish_admin_login_time', now.toString());
-      return now;
-    }
-    return loginTime;
-  };
-
   async function fetchOrders() {
     setLoading(true);
     const { data, error } = await supabase
@@ -61,21 +44,7 @@ export default function Orders() {
     if (error) {
       console.error('Error fetching orders:', error);
     } else {
-      const now = Date.now();
-      const sessionStartTime = getAdminSessionStartTime();
-      const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-      const isSessionExpired = (now - sessionStartTime) >= TWENTY_FOUR_HOURS;
-
-      // If 24h have passed since Admin's login session started, unhandled 'Pesanan Baru' auto-transition to 'Diproses'
-      const updatedData = await Promise.all((data || []).map(async (o: any) => {
-        if (isSessionExpired && ['Pesanan Baru', 'Belum Diproses'].includes(o.status)) {
-          await supabase.from('orders').update({ status: 'Diproses' }).eq('id', o.id);
-          return { ...o, status: 'Diproses' };
-        }
-        return o;
-      }));
-
-      setOrders(updatedData);
+      setOrders(data || []);
     }
     setLoading(false);
   }
@@ -126,18 +95,14 @@ export default function Orders() {
     ]
   };
 
-  // Counting badges for Main Tabs (Admin Login Session Timer)
+  // Counting badges for Main Tabs
   const counts = useMemo(() => {
     const res: Record<MainTab, number> = { all: orders.length, new: 0, processing: 0, shipping: 0, issues: 0 };
-    const now = Date.now();
-    const sessionStartTime = getAdminSessionStartTime();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const isFreshSession = (now - sessionStartTime) < TWENTY_FOUR_HOURS;
 
     orders.forEach(o => {
       const st = o.status || 'Diproses';
 
-      if (['Pesanan Baru', 'Belum Diproses'].includes(st) && isFreshSession) res.new++;
+      if (['Pesanan Baru', 'Belum Diproses'].includes(st)) res.new++;
       if (['Diproses', 'Siap Pickup', 'Gagal Pickup'].includes(st)) res.processing++;
       if (['Dikirim', 'Diterima Ekspedisi', 'Dalam Pengiriman', 'Tiba di Tujuan'].includes(st)) res.shipping++;
       if (['Pengiriman Gagal', 'Komplain / Retur', 'Komplain', 'Retur', 'Terkendala'].includes(st)) res.issues++;

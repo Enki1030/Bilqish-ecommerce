@@ -33,23 +33,6 @@ export default function Dashboard() {
     fetchDashboardData();
   }, []);
 
-  const getAdminSessionStartTime = () => {
-    const stored = localStorage.getItem('ballqish_admin_login_time');
-    const now = Date.now();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-
-    if (!stored) {
-      localStorage.setItem('ballqish_admin_login_time', now.toString());
-      return now;
-    }
-    const loginTime = Number(stored);
-    if (now - loginTime >= TWENTY_FOUR_HOURS) {
-      localStorage.setItem('ballqish_admin_login_time', now.toString());
-      return now;
-    }
-    return loginTime;
-  };
-
   const [exporting, setExporting] = useState(false);
 
   // Ultra-Lightweight Native Multi-Sheet Excel Export (Zero External Packages)
@@ -271,21 +254,7 @@ export default function Dashboard() {
       .from('products')
       .select('*');
 
-    const now = Date.now();
-    const sessionStartTime = getAdminSessionStartTime();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const isSessionExpired = (now - sessionStartTime) >= TWENTY_FOUR_HOURS;
-
-    // If 24h have passed since Admin's login session started, unhandled 'Pesanan Baru' auto-transition to 'Diproses'
-    const updatedOrders = await Promise.all((ordersData || []).map(async (o: any) => {
-      if (isSessionExpired && ['Pesanan Baru', 'Belum Diproses'].includes(o.status)) {
-        await supabase.from('orders').update({ status: 'Diproses' }).eq('id', o.id);
-        return { ...o, status: 'Diproses' };
-      }
-      return o;
-    }));
-
-    setOrders(updatedOrders);
+    setOrders(ordersData || []);
     setProducts(productsData || []);
     setLoading(false);
   };
@@ -294,9 +263,6 @@ export default function Dashboard() {
   const stats = useMemo(() => {
     const now = Date.now();
     const oneDay = 24 * 60 * 60 * 1000;
-    const sessionStartTime = getAdminSessionStartTime();
-    const TWENTY_FOUR_HOURS = 24 * 60 * 60 * 1000;
-    const isFreshSession = (now - sessionStartTime) < TWENTY_FOUR_HOURS;
 
     // Status 1: Pesanan Aktif (Orders in processing, shipping, ready pickup)
     const activeOrders = orders.filter(o => {
@@ -304,10 +270,10 @@ export default function Dashboard() {
       return ['Diproses', 'Siap Pickup', 'Gagal Pickup', 'Dikirim', 'Diterima Ekspedisi', 'Dalam Pengiriman', 'Tiba di Tujuan'].includes(st);
     });
 
-    // Status 2: Pesanan Baru (< 24 Jam Login)
+    // Status 2: Pesanan Baru
     const newOrders = orders.filter(o => {
       const st = o.status || 'Diproses';
-      return ['Pesanan Baru', 'Belum Diproses'].includes(st) && isFreshSession;
+      return ['Pesanan Baru', 'Belum Diproses'].includes(st);
     });
 
     // Status 3: Komplain Pelanggan & Retur

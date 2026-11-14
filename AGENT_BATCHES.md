@@ -126,32 +126,35 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 ## Batch 2 — Admin Authorization & Unsafe Status Logic
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** admin area fail-closed dan status order tidak berubah otomatis dari localStorage.
 
 **Tasks:**
-- [ ] Tambah guard `supabase.rpc('is_admin')` di `admin-dashboard/src/App.tsx`.
-- [ ] Tampilkan loading saat cek admin.
-- [ ] Tampilkan halaman Akses Ditolak + logout jika bukan admin.
-- [ ] Jika RPC `is_admin` belum ada, fail-closed dan tampilkan instruksi SQL.
-- [ ] Jangan memakai hardcoded email allowlist.
-- [ ] Hapus auto-transition status order berbasis `ballqish_admin_login_time` di `Dashboard.tsx` dan `Orders.tsx`.
-- [ ] Status order hanya berubah lewat aksi manual admin.
+- [x] Tambah guard `supabase.rpc('is_admin')` di `admin-dashboard/src/App.tsx`.
+- [x] Tampilkan loading saat cek admin.
+- [x] Tampilkan halaman Akses Ditolak + logout jika bukan admin.
+- [x] Jika RPC `is_admin` belum ada, fail-closed dan tampilkan instruksi SQL.
+- [x] Jangan memakai hardcoded email allowlist.
+- [x] Hapus auto-transition status order berbasis `ballqish_admin_login_time` di `Dashboard.tsx` dan `Orders.tsx`.
+- [x] Status order hanya berubah lewat aksi manual admin.
 
 **Acceptance:**
-- [ ] Non-admin tidak bisa membuka area admin meski punya session.
-- [ ] Tidak ada update status order otomatis saat load.
-- [ ] Build/lint lulus.
+- [x] Non-admin tidak bisa membuka area admin meski punya session.
+- [x] Tidak ada update status order otomatis saat load.
+- [x] Build/lint lulus.
 
 **Verification:**
 - Command:
-- Result:
+  - `cd admin-dashboard; npm run lint; npm run build` -> 0 errors, build success (3.55s)
+  - `git grep -n 'ballqish_admin_login_time'` -> 0 hasil di source code
+- Result: Pass
 
 **Notes:**
-- `is_admin()` berasal dari `sql/admin-products-setup.sql`; user harus memastikan SQL sudah dijalankan.
+- Guard `is_admin()` mengunci seluruh rute admin di `admin-dashboard/src/App.tsx`. Jika pengguna login tetapi bukan admin atau jika RPC error, sistem menampilkan UI Akses Ditolak dengan opsi logout / coba lagi dan instruksi jelas.
+- Menghapus pembacaan/penulisan `ballqish_admin_login_time` dan auto-transitioning order dari `Dashboard.tsx` dan `Orders.tsx`. Status order kini sepenuhnya manual dan sesuai database.
 
-**Commit:** —
+**Commit:** 1f93dd4
 
 ---
 
