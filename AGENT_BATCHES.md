@@ -231,8 +231,11 @@ Satu batch = satu commit `agy(batch-N): ...`.
 - [ ] Audit gap field yang sudah ada vs dibutuhkan.
 - [ ] Gunakan `sql/admin-data-phase1.sql` untuk field baru.
 - [ ] Perbaiki validasi form produk: harga/stok non-negatif, field wajib, ukuran minimal satu.
+- [ ] Ubah arti `products.stock` menjadi stok terkini.
 - [ ] Hentikan penulisan stok baru ke komentar HTML `<!--STOCK:...-->`.
-- [ ] Baca stok lama untuk kompatibilitas sampai migrasi diverifikasi.
+- [ ] Hentikan perhitungan `stock - total_sold` di admin/PDP.
+- [ ] `sold` tetap dihitung dari order_items untuk laporan.
+- [ ] Jalankan `admin-stock-backfill.sql` hanya setelah kode baru aktif.
 - [ ] Expose tags/meta/SEO artikel yang sudah ada.
 - [ ] Tampilkan data pelanggan/alamat/item order dengan aman.
 - [ ] Hapus estimasi HPP 55% atau beri label estimasi.
@@ -251,6 +254,8 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 **Notes:**
 - `sql/admin-data-phase1.sql` belum dijalankan.
+- Kolom `stock` di file itu sengaja `NULL`; backfill ada di
+  `sql/admin-stock-backfill.sql` dan hanya dijalankan setelah kode baru aktif.
 - Field pembayaran hanya untuk pencatatan manual; jangan menandai PAID dari client.
 
 **Commit:** —

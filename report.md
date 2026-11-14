@@ -16,6 +16,7 @@
 
 Copy-paste prompt ini ke AntiGravity. Prompt ini sengaja meminta AntiGravity
 membaca `report.md` dan `ECOMMERCE_SECURITY_AUDIT.md` terlebih dahulu.
+Versi singkat untuk sesi baru tersedia di `ANTIGRAVITY_PROMPT.md`.
 
 ```text
 Anda adalah senior full-stack engineer + application security reviewer
@@ -29,7 +30,8 @@ SEBELUM MENGERJAKAN APA PUN, WAJIB:
    jangan merusak pola repo, jangan menambah dependency tanpa alasan,
    dan jangan mengubah hal yang tidak diminta.
 4. Baca `sql/README.md`, `sql/security-critical-fix.sql`,
-   `sql/admin-products-setup.sql`, `sql/admin-data-phase1.sql`, dan `sql.md`.
+   `sql/admin-products-setup.sql`, `sql/admin-data-phase1.sql`,
+   `sql/admin-stock-backfill.sql`, dan `sql.md`.
 5. Baca dan update `AGENT_BATCHES.md` di root repo.
    File itu sudah disediakan sebagai ledger awal; jika belum ada, buat.
    Update status `IN PROGRESS`, `DONE`, `BLOCKED`, atau `DEFERRED`
@@ -137,13 +139,13 @@ Dari root repo:
 
 ```bash
 git status
-git add report.md AGENT_BATCHES.md
+git add report.md AGENT_BATCHES.md ANTIGRAVITY_PROMPT.md
 git commit -m "Add security and admin hardening report"
 git push origin main
 ```
 
-Commit desain B2B sudah ada di `248df50`. Report dan ledger batch
-ditambahkan setelahnya.
+Commit desain B2B sudah ada di `248df50`. Report, ledger batch, dan prompt
+awal ditambahkan setelahnya.
 
 Cek status:
 
@@ -264,7 +266,7 @@ Supabase SQL Editor. File ini belum dijalankan.
 | Field | Tipe | Default | Alasan |
 |---|---|---|---|
 | `cost_price` | numeric(12,2) | 0 | HPP, laba kotor, margin |
-| `stock` | integer | 0 | stok nyata, mengganti hack komentar HTML |
+| `stock` | integer | null dulu | stok terkini, mengganti hack komentar HTML |
 | `min_stock` | integer | 0 | alert stok kritis |
 | `weight_grams` | integer | null | estimasi ongkir |
 | `status` | text | `active` | active/draft/archived |
@@ -276,11 +278,16 @@ Supabase SQL Editor. File ini belum dijalankan.
 
 Catatan stok:
 
-- Admin saat ini menyimpan stok di komentar `<!--STOCK:...-->` pada
+- Admin saat ini menyimpan **stok awal** di komentar `<!--STOCK:...-->` pada
   `description` karena kolom `stock` belum ada.
-- SQL akan menambahkan kolom `stock` dan melakukan backfill dari komentar lama.
+- Stok terkini dihitung: `stok awal - total quantity di order_items`.
+- `admin-data-phase1.sql` menambahkan kolom `stock` tetapi sengaja
+  membiarkannya `NULL` dulu.
+- `admin-stock-backfill.sql` baru dijalankan setelah kode admin/PDP memakai
+  `stock` sebagai stok terkini dan berhenti mengurangkan total sold.
+- Jangan memasukkan stok awal langsung ke `stock` selama kode lama masih
+  mengurangkan total sold; stok akan berkurang dua kali.
 - Setelah stok terverifikasi, admin harus berhenti menulis komentar baru.
-- Jangan hapus komentar lama sebelum stok dicek.
 
 ### 4.2 Pesanan
 
@@ -347,6 +354,48 @@ Kolom artikel sudah cukup lengkap di schema:
 
 Yang perlu diperbaiki adalah admin editor agar field tersebut benar-benar
 bisa diisi dan ditampilkan. Tidak perlu SQL baru untuk artikel.
+
+### 4.6 Cara Kerja Stok Saat Ini dan Target
+
+Saat ini **tidak ada pengurangan stok permanen** di database. Yang terjadi:
+
+1. Admin menyimpan stok awal di `description` sebagai `<!--STOCK:50-->`.
+2. Setiap checkout membuat baris di `orders` dan `order_items`.
+3. Halaman produk dan admin menghitung:
+   ```text
+   stok_tampil = max(0, stok_awal - total quantity order_items)
+   ```
+4. Jadi stok terlihat berkurang karena `order_items` bertambah, bukan karena
+   kolom `products.stock` di-update.
+
+Masalah sistem ini:
+
+- Tidak ada transaksi/row lock, jadi dua pembeli bisa oversell.
+- Order dibuat dulu, item dimasukkan terpisah; bisa terjadi order tanpa item.
+- Harga/quantity masih dari client.
+- Semua `order_items` dihitung, termasuk order yang dibatalkan.
+- `order_items` harus public-read agar PDP bisa menghitung stok.
+- Tidak ada riwayat pergerakan stok.
+
+Target sistem baru:
+
+- `products.stock` = stok terkini.
+- Checkout memanggil RPC server-side `create_order`.
+- RPC mengunci baris produk, validasi stok, insert order + items, lalu
+  mengurangi stok dalam satu transaksi.
+- Jika order dibatalkan, stok dikembalikan.
+- `sold` tetap dihitung dari `order_items` untuk laporan.
+- UI tidak lagi menghitung `stok - total_sold`; UI membaca `products.stock`.
+- `admin-stock-backfill.sql` dijalankan hanya setelah kode baru aktif.
+
+Urutan SQL:
+
+1. `admin-products-setup.sql`
+2. `security-critical-fix.sql`
+3. `admin-data-phase1.sql`
+4. deploy kode stok baru
+5. `admin-stock-backfill.sql`
+6. `fix-delete-product-fk.sql` jika diperlukan
 
 ---
 
@@ -479,7 +528,11 @@ status tiap batch.
 - Jalankan audit gap.
 - Implementasi field yang sudah ada.
 - Gunakan `sql/admin-data-phase1.sql` untuk field baru.
+- Ubah arti `products.stock` menjadi stok terkini.
 - Hentikan penulisan stok ke komentar HTML.
+- Hentikan perhitungan `stock - total_sold` di admin/PDP.
+- `sold` tetap dihitung dari order_items untuk laporan.
+- Jalankan `admin-stock-backfill.sql` hanya setelah kode baru aktif.
 - Dashboard jangan memakai HPP estimasi 55% sebagai fakta.
 - Build/lint.
 
@@ -574,6 +627,7 @@ Target mobile admin:
 
 - `report.md`
 - `AGENT_BATCHES.md`
+- `ANTIGRAVITY_PROMPT.md`
 - `ecommerce/src/pages/index.astro`
 - `ecommerce/src/pages/checkout.astro`
 - `ecommerce/src/pages/blog/[slug].astro`
@@ -587,6 +641,7 @@ Target mobile admin:
 - `admin-dashboard/src/pages/Notifications.tsx`
 - `admin-dashboard/src/pages/Craftsmen.tsx`
 - `sql/admin-data-phase1.sql`
+- `sql/admin-stock-backfill.sql`
 - `sql/security-critical-fix.sql`
 - `sql/admin-products-setup.sql`
 - `ECOMMERCE_SECURITY_AUDIT.md`
@@ -599,7 +654,7 @@ Commit desain B2B sudah dibuat. Setelah report siap:
 
 ```bash
 git status
-git add report.md AGENT_BATCHES.md
+git add report.md AGENT_BATCHES.md ANTIGRAVITY_PROMPT.md
 git commit -m "Add security and admin hardening report"
 git push origin main
 ```
