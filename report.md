@@ -397,6 +397,48 @@ Urutan SQL:
 5. `admin-stock-backfill.sql`
 6. `fix-delete-product-fk.sql` jika diperlukan
 
+### 4.7 Kontrak Implementasi SQL untuk AntiGravity
+
+AntiGravity **tidak menjalankan SQL**. Tugasnya adalah menyesuaikan kode agar
+siap memakai kolom baru, lalu user menjalankan SQL secara manual.
+
+File SQL yang sudah tersedia secara lokal:
+
+| File | Status | Siapa yang menjalankan |
+|---|---|---|
+| `sql/admin-data-phase1.sql` | proposal, belum dijalankan | user |
+| `sql/admin-stock-backfill.sql` | proposal, belum dijalankan | user, setelah kode stok baru |
+| `sql/security-phase1.sql` | belum dibuat | AntiGravity menulis proposal |
+
+Mapping perubahan kode yang harus dikerjakan AntiGravity:
+
+| Field SQL | File kode yang perlu diubah | Perubahan |
+|---|---|---|
+| `products.cost_price` | `admin-dashboard/src/pages/Products.tsx`, `Dashboard.tsx` | form HPP, laba kotor, margin |
+| `products.stock` | `Products.tsx`, `product/[id].astro`, `Notifications.tsx` | stok terkini, bukan `stok - sold` |
+| `products.min_stock` | `Products.tsx`, `Notifications.tsx` | alert stok kritis |
+| `products.weight_grams` | `Products.tsx` | input berat untuk ongkir |
+| `products.status` | `Products.tsx` | draft/active/archived |
+| `products.color` / `material` | `Products.tsx` | data varian/bahan |
+| `products.seo_title` / `seo_description` | `Products.tsx`, PDP | SEO produk |
+| `orders.customer_email` | `Orders.tsx`, checkout | data pelanggan |
+| `orders.payment_status` / `payment_method` / `paid_at` | `Orders.tsx` | pencatatan manual, bukan pembayaran otomatis |
+| `orders.shipping_*` / `tracking_number` | `Orders.tsx` | kurir, ongkir, resi |
+| `orders.notes` | `Orders.tsx` | catatan admin |
+| `order_items.insole_model` | checkout/RPC order | snapshot insole B2B |
+| `order_items.unit_cost` | RPC order server-side | snapshot HPP historis |
+| `order_items.sku` | RPC order server-side | snapshot kode produk |
+
+Aturan implementasi:
+
+- Jangan menulis ke kolom baru sebelum user menjalankan SQL.
+- Jangan memakai `description` sebagai tempat menyimpan field baru.
+- Jangan menghitung `stock - total_sold` setelah `products.stock` aktif.
+- `unit_cost` tidak boleh diambil dari client; isi lewat RPC/server-side.
+- `payment_status` tidak boleh diubah menjadi `paid` dari browser.
+- Jika SQL belum dijalankan, tandai bagian form/laporan yang membutuhkan
+  kolom baru sebagai `BLOCKED`, bukan mengakali dengan hardcoded value.
+
 ---
 
 ## 5. Modul Pengrajin & Bahan

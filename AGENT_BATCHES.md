@@ -10,6 +10,16 @@
 
 **Status:** belum dimulai; semua batch `TODO`.
 
+## SQL Dependencies
+
+| File | Status | Catatan |
+|---|---|---|
+| `sql/admin-data-phase1.sql` | belum dijalankan | additive; `stock` sengaja NULL |
+| `sql/admin-stock-backfill.sql` | belum dijalankan | tunggu kode stok baru aktif |
+| `sql/security-phase1.sql` | belum dibuat | Batch 4; proposal RPC/RLS |
+
+AntiGravity tidak menjalankan SQL. User menjalankan manual di Supabase.
+
 ## Cara melanjutkan jika agen limit
 
 1. Baca `report.md` dan `ECOMMERCE_SECURITY_AUDIT.md`.

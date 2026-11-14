@@ -21,7 +21,9 @@ LANGKAH WAJIB SEBELUM MENYENTUH KODE:
    - `sql/admin-data-phase1.sql`
    - `sql/admin-stock-backfill.sql`
    - `sql.md`
-6. Setelah membaca semuanya, mulai dari Batch 0 di `AGENT_BATCHES.md`.
+6. Baca bagian `4.7 Kontrak Implementasi SQL untuk AntiGravity` di
+   `report.md`. Itu daftar field SQL dan file kode yang harus disesuaikan.
+7. Setelah membaca semuanya, mulai dari Batch 0 di `AGENT_BATCHES.md`.
    Jangan lompat ke batch lain sebelum Batch 0 selesai.
 
 TUGAS UTAMA:
