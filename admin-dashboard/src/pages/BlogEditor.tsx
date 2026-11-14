@@ -322,9 +322,6 @@ export default function BlogEditor() {
         }
       }
 
-      // Trigger Cloudflare Pages auto-build in background so E-Commerce static catalog updates
-      fetch('https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/984ad6b4-c842-44cb-a50e-855dbfb7d6d4', { method: 'POST' }).catch(console.error);
-
       setSaving(false);
       alert(publishStatus === 'Published' ? 'Artikel berhasil diterbitkan!' : 'Draf artikel berhasil disimpan!');
       navigate('/blog');

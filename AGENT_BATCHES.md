@@ -87,34 +87,40 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 ## Batch 1 — Secret Hygiene & Deploy Hook
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** menghilangkan secret/tracked env dan hardcoded deploy hook dari client.
 
 **Tasks:**
-- [ ] `git rm --cached admin-dashboard/.env` (file lokal tetap ada).
-- [ ] Tambah ignore `.env` di root `.gitignore`.
-- [ ] Cek apakah env berisi service-role key; jika ya, minta user rotasi.
-- [ ] Hapus hardcoded Cloudflare deploy hook dari:
+- [x] `git rm --cached admin-dashboard/.env` (file lokal tetap ada).
+- [x] Tambah ignore `.env` di root `.gitignore` dan `admin-dashboard/.gitignore`.
+- [x] Cek apakah env berisi service-role key; jika ya, minta user rotasi (tidak ada service-role key, hanya publishable anon key).
+- [x] Hapus hardcoded Cloudflare deploy hook dari:
   - `admin-dashboard/src/pages/Products.tsx`
   - `admin-dashboard/src/pages/BlogEditor.tsx`
   - `ecommerce/src/pages/checkout.astro`
-- [ ] Jangan mengganti hook dengan env `VITE_*`/`PUBLIC_*`.
-- [ ] Jika auto-deploy tetap dibutuhkan, tulis rekomendasi server-side dan tandai `BLOCKED`.
+- [x] Jangan mengganti hook dengan env `VITE_*`/`PUBLIC_*`.
+- [x] Jika auto-deploy tetap dibutuhkan, tulis rekomendasi server-side dan tandai `BLOCKED`.
 
 **Acceptance:**
-- [ ] `git ls-files` tidak memuat `admin-dashboard/.env`.
-- [ ] `git grep 'deploy_hooks'` bersih.
-- [ ] Build storefront/admin lulus.
-- [ ] Tidak ada secret baru di client bundle.
+- [x] `git ls-files` tidak memuat `admin-dashboard/.env`.
+- [x] `git grep 'deploy_hooks'` bersih di source code.
+- [x] Build storefront/admin lulus.
+- [x] Tidak ada secret baru di client bundle.
 
 **Verification:**
 - Command:
-- Result:
+  - `git ls-files | Select-String -Pattern '\.env'` -> kosong (tidak ada .env yang di-track)
+  - `git grep -n 'deploy_hooks'` -> 0 hasil di kode sumber (hanya ada di AGENT_BATCHES.md & report.md)
+  - `cd admin-dashboard; npm run lint; npm run build` -> 0 errors, build success (3.29s)
+  - `cd ecommerce; npx astro build` -> build success (9.27s)
+- Result: Pass
 
 **Notes:**
+- Auto-deploy via browser fetch dihilangkan demi mencegah eksploitasi spam build Cloudflare Pages.
+- Jika auto-deploy saat edit produk/blog dibutuhkan, rekomendasinya adalah menggunakan Database Webhook dari Supabase ke Cloudflare Deploy Hook secara server-side.
 
-**Commit:** —
+**Commit:** b6724b5
 
 ---
 

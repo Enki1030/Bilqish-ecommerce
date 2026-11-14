@@ -426,7 +426,6 @@ export default function Products() {
         alert('Produk tidak dihapus. Pastikan akun ini terdaftar sebagai admin di tabel admin_emails dan policy DELETE products sudah aktif.');
       } else {
         fetchProducts();
-        fetch('https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/984ad6b4-c842-44cb-a50e-855dbfb7d6d4', { method: 'POST' }).catch(console.error);
       }
     }
   };
@@ -605,8 +604,6 @@ export default function Products() {
       setEditingProduct(null);
       fetchProducts();
       if (schemaWarning) alert(schemaWarning);
-      // Otomatis picu Cloudflare rebuild E-Commerce di latar belakang
-      fetch('https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/984ad6b4-c842-44cb-a50e-855dbfb7d6d4', { method: 'POST' }).catch(console.error);
     }
   };
 

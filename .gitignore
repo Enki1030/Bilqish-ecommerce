@@ -1,3 +1,8 @@
 # Local-only database notes and SQL migrations.
 # Never commit the sql folder.
 /sql/
+
+# Environment files
+.env
+.env.*
+!.env.example
