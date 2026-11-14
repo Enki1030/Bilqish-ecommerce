@@ -43,30 +43,45 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 ## Batch 0 — Recon & Baseline
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** memahami repo, baseline build, dan temuan awal tanpa mengubah kode.
 
 **Tasks:**
-- [ ] Baca `report.md`, `ECOMMERCE_SECURITY_AUDIT.md`, `sql/README.md`, `sql/security-critical-fix.sql`, `sql/admin-products-setup.sql`, `sql/admin-data-phase1.sql`, `sql.md`.
-- [ ] Catat branch, `git status`, `git log --oneline -10`.
-- [ ] Jalankan baseline build/lint storefront dan admin.
-- [ ] Cari tracked `.env` dan secret hardcoded.
-- [ ] Catat temuan di bagian Notes.
+- [x] Baca `report.md`, `ECOMMERCE_SECURITY_AUDIT.md`, `sql/README.md`, `sql/security-critical-fix.sql`, `sql/admin-products-setup.sql`, `sql/admin-data-phase1.sql`, `sql.md`.
+- [x] Catat branch, `git status`, `git log --oneline -10`.
+- [x] Jalankan baseline build/lint storefront dan admin.
+- [x] Cari tracked `.env` dan secret hardcoded.
+- [x] Catat temuan di bagian Notes.
 
 **Acceptance:**
-- [ ] Baseline tercatat.
-- [ ] Tidak ada perubahan kode selain file ledger ini.
+- [x] Baseline tercatat.
+- [x] Tidak ada perubahan kode selain file ledger ini.
 
 **Verification:**
 - Command:
+  - `cd admin-dashboard; npm run lint; npm run build`
+  - `cd ecommerce; npx astro build`
+  - `git grep -nE 'service_role|SERVICE_ROLE|deploy_hooks|api\.cloudflare\.com|sk_live|server_key'`
+  - `git ls-files | Select-String -Pattern '\.env'`
 - Result:
+  - `admin-dashboard`: oxlint 0 errors (32 warnings), Vite build OK (5.41s)
+  - `ecommerce`: Astro 7.1.1 static build OK (6.48s, 9 pages built)
+  - Deploy hook hardcoded ditemukan di 3 file (4 lokasi):
+    - `admin-dashboard/src/pages/Products.tsx` (baris 429 & 609)
+    - `admin-dashboard/src/pages/BlogEditor.tsx` (baris 326)
+    - `ecommerce/src/pages/checkout.astro` (baris 612)
+  - Tracked `.env` ditemukan: `admin-dashboard/.env` (hanya memuat anon key `sb_publishable_...`, tidak ada `service_role`).
 
 **Notes:**
 - `sql/admin-data-phase1.sql` adalah file lokal di folder `sql/` yang gitignored.
-- `sql.md` sedang modified lokal; jangan overwrite.
+- `sql.md` ada di root; jangan dioverwrite.
+- User konfirmasi `admin-products-setup.sql` dan `security-critical-fix.sql` sudah dijalankan di Supabase.
+- User konfirmasi `admin-data-phase1.sql` belum dijalankan.
+- Astro terverifikasi versi `^7.1.1` di `ecommerce/package.json`.
+- Tidak ada service-role key yang terekspos di repo maupun `.env`.
 
-**Commit:** —
+**Commit:** 5d1d6f1
 
 ---
 
