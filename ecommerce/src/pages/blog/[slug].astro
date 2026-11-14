@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
+import { sanitizeArticleHtml } from '../../lib/sanitize';
 
 export async function getStaticPaths() {
   const { data: articles } = await supabase
@@ -106,7 +107,7 @@ const currentUrl = `https://ballqish-ecommerce.pages.dev/blog/${article.slug}`;
 
       {/* ============ ISI ARTIKEL — sans-serif, ukuran besar, di atas cream ============ */}
       <article class="article-body">
-        <div class="article-content" set:html={article.content} />
+        <div class="article-content" set:html={sanitizeArticleHtml(article.content)} />
       </article>
 
       {/* Social Share Bar */}

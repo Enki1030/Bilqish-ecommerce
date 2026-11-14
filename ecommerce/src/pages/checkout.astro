@@ -447,17 +447,17 @@ import AddressModal from '../components/AddressModal.astro';
             return `
               <div 
                 class="address-dropdown-item p-4 hover:bg-bone/50 cursor-pointer transition-colors flex items-start justify-between gap-3 ${isSelected ? 'bg-bone/40' : ''}" 
-                data-id="${addr.id}"
+                data-id="${escapeHtml(addr.id)}"
               >
                 <div class="space-y-1.5 min-w-0 flex-1">
                   <div class="flex items-center gap-2.5 flex-wrap">
                     <span class="text-[10px] uppercase tracking-[0.25em] text-ink">
-                      ${addr.label_name || 'Rumah'} (${addr.recipient_name})
+                      ${escapeHtml(addr.label_name || 'Rumah')} (${escapeHtml(addr.recipient_name)})
                     </span>
                     ${addr.is_default ? '<span class="text-[9px] uppercase tracking-[0.15em] text-oxblood bg-oxblood/8 border border-oxblood/25 px-2 py-0.5">Utama</span>' : ''}
                   </div>
                   <p class="text-[12px] text-ink/50 line-clamp-1 leading-relaxed">
-                    ${fullTxt || addr.full_address}
+                    ${escapeHtml(fullTxt || addr.full_address || '')}
                   </p>
                 </div>
                 ${isSelected ? '<span class="text-[10px] uppercase tracking-[0.2em] text-oxblood shrink-0 mt-0.5">Terpilih</span>' : ''}

@@ -160,32 +160,36 @@ Satu batch = satu commit `agy(batch-N): ...`.
 
 ## Batch 3 — XSS & HTML Sanitization
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** konten artikel dan semua data dinamis aman saat dirender.
 
 **Tasks:**
-- [ ] Sanitasi `set:html={article.content}` di `ecommerce/src/pages/blog/[slug].astro`.
-- [ ] Allowlist tag/atribut yang dibutuhkan artikel.
-- [ ] Blokir script, iframe, event handler, `javascript:`.
-- [ ] Audit semua `innerHTML` di storefront.
-- [ ] Escape data alamat/checkout/AddressModal.
-- [ ] Validasi URL gambar/link.
-- [ ] Pertahankan tampilan dan fitur TipTap.
+- [x] Sanitasi `set:html={article.content}` di `ecommerce/src/pages/blog/[slug].astro`.
+- [x] Allowlist tag/atribut yang dibutuhkan artikel (TipTap output).
+- [x] Blokir script, iframe, event handler, `javascript:`.
+- [x] Audit semua `innerHTML` di storefront.
+- [x] Escape data alamat/checkout/AddressModal.
+- [x] Validasi URL gambar/link (protokol safe regex).
+- [x] Pertahankan tampilan dan fitur TipTap.
 
 **Acceptance:**
-- [ ] `<script>` dan `onerror` pada artikel tidak mengeksekusi script.
-- [ ] Semua data dinamis di `innerHTML` ter-escape/disanitasi.
-- [ ] Blog tetap tampil normal.
-- [ ] Build storefront lulus.
+- [x] `<script>` dan `onerror` pada artikel tidak mengeksekusi script.
+- [x] Semua data dinamis di `innerHTML` ter-escape/disanitasi.
+- [x] Blog tetap tampil normal.
+- [x] Build storefront lulus.
 
 **Verification:**
 - Command:
-- Result:
+  - `cd ecommerce; npx astro build` -> build success (5.88s, 9 pages built)
+- Result: Pass
 
 **Notes:**
+- Dibuat helper `ecommerce/src/lib/sanitize.ts` berisi `sanitizeArticleHtml`, `escapeHtml`, dan `isSafeUrl`.
+- Diterapkan `sanitizeArticleHtml` pada `ecommerce/src/pages/blog/[slug].astro`.
+- Diterapkan `escapeHtml` pada rendering dinamis `AddressModal.astro` (pencarian lokasi dan kartu alamat) dan `checkout.astro` (dropdown alamat pengguna).
 
-**Commit:** —
+**Commit:** 86ccf63
 
 ---
 

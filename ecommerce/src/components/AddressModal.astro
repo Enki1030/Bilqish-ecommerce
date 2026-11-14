@@ -200,6 +200,7 @@
 
 <script>
   import { supabase } from '../lib/supabase';
+  import { escapeHtml } from '../lib/sanitize';
 
   let map: any = null;
   let marker: any = null;
@@ -519,17 +520,23 @@
       const results = await res.json();
       
       if (results && results.length > 0 && searchResults) {
-        searchResults.innerHTML = results.map((item: any) => `
-          <button type="button" class="w-full text-left px-4 py-3 hover:bg-bone/50 border-b border-line last:border-0 cursor-pointer search-item flex items-start gap-3 transition-colors" data-display="${item.display_name}" data-lat="${item.lat}" data-lon="${item.lon}">
+        searchResults.innerHTML = results.map((item: any) => {
+          const rawName = String(item.display_name || '');
+          const firstName = rawName.split(',')[0];
+          const lat = parseFloat(item.lat) || 0;
+          const lon = parseFloat(item.lon) || 0;
+          return `
+          <button type="button" class="w-full text-left px-4 py-3 hover:bg-bone/50 border-b border-line last:border-0 cursor-pointer search-item flex items-start gap-3 transition-colors" data-display="${escapeHtml(rawName)}" data-lat="${lat}" data-lon="${lon}">
             <span class="text-oxblood mt-0.5 shrink-0">
               <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
             </span>
             <div class="min-w-0 flex-1">
-              <p class="text-[13px] font-semibold text-ink truncate">${item.display_name.split(',')[0]}</p>
-              <p class="text-[11px] text-ink/45 line-clamp-1 mt-0.5">${item.display_name}</p>
+              <p class="text-[13px] font-semibold text-ink truncate">${escapeHtml(firstName)}</p>
+              <p class="text-[11px] text-ink/45 line-clamp-1 mt-0.5">${escapeHtml(rawName)}</p>
             </div>
           </button>
-        `).join('');
+        `;
+        }).join('');
         searchResults.classList.remove('hidden');
 
         searchResults.querySelectorAll('.search-item').forEach(item => {
@@ -625,34 +632,34 @@
       <div class="bg-white border p-5 space-y-4 ${addr.is_default ? 'border-ink' : 'border-line'}">
         <div class="flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5 flex-wrap">
-            <span class="text-[10px] uppercase tracking-[0.3em] text-ink">${addr.label_name || 'Rumah'}</span>
+            <span class="text-[10px] uppercase tracking-[0.3em] text-ink">${escapeHtml(addr.label_name || 'Rumah')}</span>
             ${addr.is_default ? '<span class="text-[9px] uppercase tracking-[0.15em] text-oxblood bg-oxblood/8 border border-oxblood/25 px-2 py-0.5">Utama</span>' : ''}
           </div>
           <div class="flex items-center gap-3.5 shrink-0">
-            <button class="btn-edit-addr text-[10px] uppercase tracking-[0.2em] text-ink/45 hover:text-ink transition-colors cursor-pointer" data-id="${addr.id}">Edit</button>
-            <button class="btn-delete-addr text-[10px] uppercase tracking-[0.2em] text-oxblood hover:text-oxblood/70 transition-colors cursor-pointer" data-id="${addr.id}">Hapus</button>
+            <button class="btn-edit-addr text-[10px] uppercase tracking-[0.2em] text-ink/45 hover:text-ink transition-colors cursor-pointer" data-id="${escapeHtml(addr.id)}">Edit</button>
+            <button class="btn-delete-addr text-[10px] uppercase tracking-[0.2em] text-oxblood hover:text-oxblood/70 transition-colors cursor-pointer" data-id="${escapeHtml(addr.id)}">Hapus</button>
           </div>
         </div>
 
         <div>
-          <p class="text-[14px] text-ink">${addr.recipient_name} <span class="text-ink/40">(${addr.recipient_phone})</span></p>
-          <p class="text-[13px] text-ink/65 mt-1.5 leading-relaxed">${addr.full_address}</p>
-          ${addr.benchmark_notes ? `<p class="text-[11px] text-ink/40 mt-1.5">Patokan: ${addr.benchmark_notes}</p>` : ''}
-          ${addr.city ? `<p class="text-[11px] text-ink/40 mt-1">${addr.city}, ${addr.province || ''}</p>` : ''}
+          <p class="text-[14px] text-ink">${escapeHtml(addr.recipient_name)} <span class="text-ink/40">(${escapeHtml(addr.recipient_phone)})</span></p>
+          <p class="text-[13px] text-ink/65 mt-1.5 leading-relaxed">${escapeHtml(addr.full_address)}</p>
+          ${addr.benchmark_notes ? `<p class="text-[11px] text-ink/40 mt-1.5">Patokan: ${escapeHtml(addr.benchmark_notes)}</p>` : ''}
+          ${addr.city ? `<p class="text-[11px] text-ink/40 mt-1">${escapeHtml(addr.city)}${addr.province ? ', ' + escapeHtml(addr.province) : ''}</p>` : ''}
         </div>
 
         ${!addr.is_default ? `
           <div class="pt-4 border-t border-line flex justify-between items-center gap-3">
-            <button class="btn-set-default text-[10px] uppercase tracking-[0.2em] text-ink/50 hover:text-oxblood transition-colors cursor-pointer" data-id="${addr.id}">
+            <button class="btn-set-default text-[10px] uppercase tracking-[0.2em] text-ink/50 hover:text-oxblood transition-colors cursor-pointer" data-id="${escapeHtml(addr.id)}">
               Jadikan Alamat Utama
             </button>
-            <button class="btn-use-checkout text-[10px] uppercase tracking-[0.2em] bg-ink text-ivory px-4 py-2.5 hover:bg-oxblood transition-colors cursor-pointer" data-id="${addr.id}">
+            <button class="btn-use-checkout text-[10px] uppercase tracking-[0.2em] bg-ink text-ivory px-4 py-2.5 hover:bg-oxblood transition-colors cursor-pointer" data-id="${escapeHtml(addr.id)}">
               Gunakan Alamat Ini
             </button>
           </div>
         ` : `
           <div class="pt-4 border-t border-line flex justify-end">
-            <button class="btn-use-checkout text-[10px] uppercase tracking-[0.2em] bg-ink text-ivory px-4 py-2.5 hover:bg-oxblood transition-colors cursor-pointer" data-id="${addr.id}">
+            <button class="btn-use-checkout text-[10px] uppercase tracking-[0.2em] bg-ink text-ivory px-4 py-2.5 hover:bg-oxblood transition-colors cursor-pointer" data-id="${escapeHtml(addr.id)}">
               Gunakan Alamat Ini
             </button>
           </div>
