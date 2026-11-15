@@ -581,32 +581,32 @@ import AddressModal from '../components/AddressModal.astro';
         btnPayNow.setAttribute('disabled', 'true');
 
         try {
-          // CREATE ORDER (Status: Pesanan Baru)
-          const { data: order, error: orderError } = await supabase.from('orders').insert({
-            user_id: session.user.id,
-            customer_name: name,
-            customer_phone: phone,
-            customer_address: address,
-            total_amount: finalTotal,
-            status: 'Pesanan Baru'
-          }).select().single();
-
-          if (orderError) throw orderError;
-
-          // Insert items
-          const orderItems = cart.map((item: any) => ({
-            order_id: order.id,
+          // Siapkan item pesanan untuk validasi server-side
+          const secureItems = cart.map((item: any) => ({
             product_id: item.id,
-            product_name: item.name,
-            product_image: item.image,
-            size: item.size,
+            quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+            size: String(item.size || '').trim(),
             outsole_model: item.outsole || 'Standar',
-            quantity: item.quantity,
-            price: item.price
+            insole_model: item.insole || null
           }));
 
-          const { error: itemsError } = await supabase.from('order_items').insert(orderItems);
-          if (itemsError) throw itemsError;
+          const paymentMethod = selectedPayment?.value ? selectedPayment.value.toUpperCase() : 'TRANSFER';
+          const orderNotes = `Metode Pembayaran: ${paymentMethod}`;
+
+          // Transaksi atomik server-side via RPC create_order_secure
+          const { data: rpcData, error: rpcError } = await supabase.rpc('create_order_secure', {
+            p_customer_name: name,
+            p_customer_phone: phone,
+            p_customer_address: address,
+            p_items: secureItems,
+            p_notes: orderNotes,
+            p_customer_email: session.user?.email || null
+          });
+
+          if (rpcError) {
+            console.error('create_order_secure RPC error:', rpcError);
+            throw new Error(rpcError.message || 'Gagal memproses pesanan di database.');
+          }
 
           // SUCCESS
           await clearRemoteCart(session.user.id);
