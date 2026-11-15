@@ -26,4 +26,9 @@ b, strong {
   font-weight: 600;
 }
 
+/* Ensure active navigation state in sidebar always has crisp white text */
+a.active, a[aria-current="page"] {
+  color: #ffffff !important;
+}
+
 

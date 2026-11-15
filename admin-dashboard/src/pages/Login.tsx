@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Lock, Mail, Loader2, AlertCircle } from 'lucide-react';
+import { Lock, Mail, Loader2, AlertCircle, Shield } from 'lucide-react';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -19,76 +19,71 @@ export default function Login() {
     });
 
     if (error) {
-      setErrorMsg('Email atau password salah. Silakan coba lagi.');
+      setErrorMsg('Email atau kata sandi tidak cocok. Silakan periksa kembali akun Anda.');
       setIsLoading(false);
     }
-    // Jika sukses, onAuthStateChange di App.tsx akan mendeteksi dan mengarahkan pengguna secara otomatis
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background Decorations */}
-      <div className="absolute top-[-10%] left-[-10%] w-96 h-96 bg-red-100 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob"></div>
-      <div className="absolute top-[20%] right-[-10%] w-96 h-96 bg-yellow-100 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob animation-delay-2000"></div>
-      
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="flex justify-center mb-6">
-          <div className="bg-red-600 text-white p-3 rounded-2xl shadow-lg">
-            <Lock size={32} />
-          </div>
+    <div className="min-h-screen bg-[#F8F9FA] flex flex-col justify-center items-center py-12 px-4 sm:px-6 font-sans">
+      <div className="max-w-[420px] w-full space-y-6">
+        
+        {/* Brand Header */}
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl font-bold tracking-[0.25em] text-[#5c1616] uppercase">
+            Ball<span className="text-gray-400 font-normal">qish</span>
+          </h1>
+          <p className="text-sm font-semibold text-[#1A1A1A]">
+            Portal Administrator
+          </p>
+          <p className="text-xs text-[#71717A]">
+            Masuk untuk mengelola katalog, operasional pesanan, dan analitik toko.
+          </p>
         </div>
-        <h2 className="mt-2 text-center text-3xl font-extrabold text-gray-900 tracking-tight">
-          Masuk ke Dasbor Admin
-        </h2>
-        <p className="mt-2 text-center text-sm text-gray-600 font-medium">
-          Sistem Manajemen Pusat <span className="text-red-600 font-bold">Ballqish Shoes</span>
-        </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="bg-white py-8 px-4 shadow-xl border border-gray-100 sm:rounded-3xl sm:px-10">
-          
+        {/* Card Box */}
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl p-7 sm:p-9 shadow-xs">
           {errorMsg && (
-            <div className="mb-6 bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl flex items-center gap-3 text-sm font-medium">
-              <AlertCircle size={18} className="flex-shrink-0" />
+            <div className="mb-5 bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl flex items-start gap-2.5 text-xs font-medium leading-relaxed">
+              <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-rose-600" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          <form className="space-y-6" onSubmit={handleLogin}>
+          <form className="space-y-5" onSubmit={handleLogin}>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-xs font-semibold text-[#333333] mb-1.5">
                 Alamat Email
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Mail size={16} />
                 </div>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-red-100 focus:border-red-500 outline-none transition-colors"
-                  placeholder="admin@contoh.com"
+                  className="w-full border border-[#E2E8F0] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1A1A1A] placeholder:text-slate-400 focus:border-[#5c1616] focus:ring-1 focus:ring-[#5c1616] outline-none transition-colors"
+                  placeholder="admin@ballqish.com"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label className="block text-xs font-semibold text-[#333333] mb-1.5">
                 Kata Sandi
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Lock size={16} />
                 </div>
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-3 text-sm focus:ring-2 focus:ring-red-100 focus:border-red-500 outline-none transition-colors"
+                  className="w-full border border-[#E2E8F0] rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-[#1A1A1A] placeholder:text-slate-400 focus:border-[#5c1616] focus:ring-1 focus:ring-[#5c1616] outline-none transition-colors"
                   placeholder="••••••••"
                 />
               </div>
@@ -98,13 +93,25 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full flex justify-center items-center gap-2 bg-gray-900 text-white font-medium rounded-xl py-3 px-4 hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-900 transition-all shadow-md disabled:opacity-70 disabled:cursor-not-allowed"
+                className="w-full flex justify-center items-center gap-2 bg-[#5c1616] hover:bg-[#400f0f] text-white font-medium rounded-xl py-3 px-4 text-sm transition-all shadow-xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-95"
               >
-                {isLoading && <Loader2 className="w-5 h-5 animate-spin" />}
-                {isLoading ? 'Sedang Memeriksa...' : 'Masuk Sekarang'}
+                {isLoading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Memverifikasi Akses...</span>
+                  </>
+                ) : (
+                  <span>Masuk ke Dashboard</span>
+                )}
               </button>
             </div>
           </form>
+        </div>
+
+        {/* Security Footnote */}
+        <div className="flex items-center justify-center gap-1.5 text-center text-[11px] text-[#71717A]">
+          <Shield size={13} className="text-[#5c1616]" />
+          <span>Akses terproteksi — Hanya untuk administrator resmi Ballqish.</span>
         </div>
       </div>
     </div>

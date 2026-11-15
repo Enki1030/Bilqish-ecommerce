@@ -7,6 +7,13 @@ interface SidebarProps {
   onCloseMobile?: () => void;
 }
 
+const navItems = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/products', label: 'Produk & Stok', icon: Package },
+  { to: '/orders', label: 'Pesanan', icon: ShoppingCart },
+  { to: '/blog', label: 'Blog & Artikel', icon: FileText },
+];
+
 export default function Sidebar({ isMobileOpen = false, onCloseMobile }: SidebarProps) {
   const navigate = useNavigate();
 
@@ -50,50 +57,26 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }: Sidebar
         </div>
         
         {/* Navigation Links */}
-        <div className="flex-1 py-6 px-4 space-y-1.5 overflow-y-auto">
-          <NavLink 
-            to="/dashboard"
-            onClick={handleNavClick}
-            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-lg text-[14px] font-medium transition-all ${
-              isActive ? 'bg-[#5c1616] text-white shadow-xs' : 'text-[#333333] hover:bg-[#fdf5f5] hover:text-[#5c1616]'
-            }`}
-          >
-            <LayoutDashboard size={18} />
-            <span>Dashboard</span>
-          </NavLink>
-          
-          <NavLink 
-            to="/products"
-            onClick={handleNavClick}
-            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-lg text-[14px] font-medium transition-all ${
-              isActive ? 'bg-[#5c1616] text-white shadow-xs' : 'text-[#333333] hover:bg-[#fdf5f5] hover:text-[#5c1616]'
-            }`}
-          >
-            <Package size={18} />
-            <span>Produk & Stok</span>
-          </NavLink>
-          
-          <NavLink 
-            to="/orders"
-            onClick={handleNavClick}
-            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-lg text-[14px] font-medium transition-all ${
-              isActive ? 'bg-[#5c1616] text-white shadow-xs' : 'text-[#333333] hover:bg-[#fdf5f5] hover:text-[#5c1616]'
-            }`}
-          >
-            <ShoppingCart size={18} />
-            <span>Pesanan</span>
-          </NavLink>
-
-          <NavLink 
-            to="/blog"
-            onClick={handleNavClick}
-            className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-lg text-[14px] font-medium transition-all ${
-              isActive ? 'bg-[#5c1616] text-white shadow-xs' : 'text-[#333333] hover:bg-[#fdf5f5] hover:text-[#5c1616]'
-            }`}
-          >
-            <FileText size={18} />
-            <span>Blog & Artikel</span>
-          </NavLink>
+        <div className="flex-1 py-6 px-3.5 space-y-1.5 overflow-y-auto">
+          {navItems.map(({ to, label, icon: Icon }) => (
+            <NavLink 
+              key={to}
+              to={to}
+              onClick={handleNavClick}
+              className={({isActive}) => `flex items-center gap-3 px-4 py-3 rounded-xl text-[14px] font-medium transition-all ${
+                isActive 
+                  ? 'bg-[#5c1616] !text-white shadow-xs font-semibold' 
+                  : 'text-[#333333] hover:bg-[#fdf5f5] hover:text-[#5c1616]'
+              }`}
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon size={18} className={isActive ? '!text-white' : 'text-gray-500'} />
+                  <span className={isActive ? '!text-white font-semibold' : ''}>{label}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
         </div>
 
         {/* Logout Footer */}
