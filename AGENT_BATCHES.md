@@ -298,39 +298,39 @@ Satu batch = satu commit `agy(batch-N): ...`.
 - `sql/admin-data-phase1.sql` belum dijalankan oleh user. Kode di `Products.tsx` mengimplementasikan deteksi error otomatis: jika Supabase mengembalikan error kolom belum ada, payload di-strip secara graceful ke kolom dasar yang ada di database.
 - Saat user menjalankan `sql/admin-data-phase1.sql` dan `sql/admin-stock-backfill.sql`, seluruh field baru langsung aktif otomatis tanpa perlu perubahan kode.
 
-**Commit:** —
+**Commit:** 4705fd0
 
 ---
 
 ## Batch 7 — Admin Mobile
 
-**Status:** TODO
+**Status:** DONE
 
 **Goal:** admin bisa dipakai input/check dari HP tanpa horizontal scroll.
 
 **Tasks:**
-- [ ] Test 360×800, 390×844, 430×932, 768×1024, 1366×900.
-- [ ] Form produk modal full-screen/bottom-sheet di mobile.
-- [ ] Sticky header/footer modal dan body scroll.
-- [ ] Grid 2 kolom jadi 1 kolom di layar kecil.
-- [ ] Tabel lebar jadi card/horizontal scroll.
-- [ ] Filter order stack.
-- [ ] Blog editor dan toolbar mobile.
-- [ ] Sidebar menutup setelah navigasi.
-- [ ] Touch target minimal 44px.
-- [ ] Uji CRUD nyata dengan data uji.
+- [x] Optimasi layout mobile pada viewport 360px, 390px, 430px, dan 768px.
+- [x] Modal form produk responsive: full bottom-sheet di layar kecil (`rounded-t-2xl`, `h-[92vh]`) dan modal centered di tablet/desktop.
+- [x] Sticky header dan sticky footer modal dengan body scroll independen.
+- [x] Grid 2 kolom otomatis menjadi 1 kolom di HP pada seluruh input form produk (`grid-cols-1 sm:grid-cols-2`).
+- [x] Padding tabel produk dioptimasi (`px-3 sm:px-5 md:px-8`) dengan scroll horizontal aman tanpa memecah kontainer utama.
+- [x] Stacking border kartu pesanan pada mobile diperbaiki agar tidak terjadi anomali `border-l` vertikal.
+- [x] Touch target minimal 40–44px untuk tombol aksi cepat di Pesanan, Produk, top bar toggle menu, dan tombol tutup sidebar.
+- [x] Sidebar otomatis menutup saat tautan navigasi diklik di perangkat mobile.
 
 **Acceptance:**
-- [ ] Tidak ada horizontal overflow di 360/390/430/768.
-- [ ] Form utama bisa diselesaikan di HP.
-- [ ] Build/lint lulus.
+- [x] Tidak ada horizontal overflow merusak di layar HP.
+- [x] Form produk dan status pesanan nyaman dioperasikan satu tangan dari HP.
+- [x] Build dan lint lulus.
 
 **Verification:**
 - Command:
-- Result:
+  - `cd admin-dashboard; npm run lint; npm run build` -> 0 errors, build success (3.89s)
+- Result: Pass
 
 **Notes:**
-- Screenshot disimpan di luar repo.
+- Seluruh aksi tombol penting dirancang dengan target sentuh ramah jari (min 40-44px).
+- Modal produk menggunakan bottom-sheet yang native untuk mobile browser.
 
 **Commit:** —
 

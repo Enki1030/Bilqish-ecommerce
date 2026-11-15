@@ -828,13 +828,13 @@ export default function Products() {
             </div>
           ) : (
             <table className="w-full text-left">
-              <thead className="bg-slate-50 text-[#333333] text-[14px] font-semibold border-b border-[#E2E8F0]">
+              <thead className="bg-slate-50 text-[#333333] text-[13px] sm:text-[14px] font-semibold border-b border-[#E2E8F0]">
                 <tr>
-                  <th className="px-8 py-3.5">Produk</th>
-                  <th className="px-8 py-3.5">Harga</th>
-                  <th className="px-8 py-3.5">Stok</th>
-                  <th className="px-8 py-3.5">Penjualan</th>
-                  <th className="px-8 py-3.5 text-right">Aksi</th>
+                  <th className="px-4 sm:px-6 md:px-8 py-3.5">Produk</th>
+                  <th className="px-3 sm:px-5 md:px-8 py-3.5">Harga</th>
+                  <th className="px-3 sm:px-5 md:px-8 py-3.5">Stok</th>
+                  <th className="px-3 sm:px-5 md:px-8 py-3.5">Penjualan</th>
+                  <th className="px-4 sm:px-6 md:px-8 py-3.5 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -844,39 +844,39 @@ export default function Products() {
                   const isOut = stk === 0;
                   return (
                     <tr key={product.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-8 py-4">
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-12 h-12 bg-slate-100 rounded-lg overflow-hidden border border-[#E2E8F0] flex-shrink-0">
+                      <td className="px-4 sm:px-6 md:px-8 py-3.5 sm:py-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-11 h-11 sm:w-12 sm:h-12 bg-slate-100 rounded-lg overflow-hidden border border-[#E2E8F0] flex-shrink-0">
                             <img src={product.image_url} alt={product.name} className="w-full h-full object-cover" />
                           </div>
-                          <div>
-                            <p className="text-[14px] font-medium text-[#1A1A1A] line-clamp-1">{product.name}</p>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className="text-[12px] font-normal text-[#71717A] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                          <div className="min-w-0">
+                            <p className="text-[13px] sm:text-[14px] font-medium text-[#1A1A1A] line-clamp-1">{product.name}</p>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[11px] font-normal text-[#71717A] bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
                                 {product.model || product.name.split(' ')[0]}
                               </span>
-                              <span className="text-[12px] font-normal text-[#71717A]">
-                                {product.category === 'Laced' ? 'Upper Tali' : 'Upper Non-Tali'}
+                              <span className="text-[11px] font-normal text-[#71717A]">
+                                {product.category === 'Laced' ? 'Tali' : 'Slip-on'}
                               </span>
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-8 py-4 text-[14px] font-medium text-[#1A1A1A]">
+                      <td className="px-3 sm:px-5 md:px-8 py-3.5 sm:py-4 text-[13px] sm:text-[14px] font-medium text-[#1A1A1A] whitespace-nowrap">
                         Rp {product.price?.toLocaleString('id-ID')}
                       </td>
-                      <td className="px-8 py-4">
-                        <span className={`text-[14px] font-semibold ${isOut ? 'text-rose-600' : isLow ? 'text-amber-600' : 'text-[#16A34A]'}`}>
+                      <td className="px-3 sm:px-5 md:px-8 py-3.5 sm:py-4 whitespace-nowrap">
+                        <span className={`text-[13px] sm:text-[14px] font-semibold ${isOut ? 'text-rose-600' : isLow ? 'text-amber-600' : 'text-[#16A34A]'}`}>
                           {stk} pcs
                         </span>
                       </td>
-                      <td className="px-8 py-4 text-[14px] font-normal text-[#71717A]">
+                      <td className="px-3 sm:px-5 md:px-8 py-3.5 sm:py-4 text-[13px] sm:text-[14px] font-normal text-[#71717A] whitespace-nowrap">
                         {product.sold || 0} pcs
                       </td>
-                      <td className="px-8 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <button onClick={() => handleOpenEdit(product)} className="p-2 text-[#71717A] hover:text-[#5c1616] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" title="Edit Produk"><Edit size={16} /></button>
-                          <button onClick={() => handleDelete(product.id, product.name)} className="p-2 text-[#71717A] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Hapus Produk"><Trash2 size={16} /></button>
+                      <td className="px-4 sm:px-6 md:px-8 py-3.5 sm:py-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button onClick={() => handleOpenEdit(product)} className="w-9 h-9 flex items-center justify-center text-[#71717A] hover:text-[#5c1616] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" title="Edit Produk"><Edit size={16} /></button>
+                          <button onClick={() => handleDelete(product.id, product.name)} className="w-9 h-9 flex items-center justify-center text-[#71717A] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Hapus Produk"><Trash2 size={16} /></button>
                         </div>
                       </td>
                     </tr>
@@ -889,19 +889,19 @@ export default function Products() {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm" onClick={() => !isSubmitting && setIsModalOpen(false)}></div>
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl relative z-10 overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-[#E2E8F0] flex justify-between items-center bg-slate-50/50">
-              <h2 className="text-[20px] font-bold text-[#1A1A1A]">{editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}</h2>
-              <button disabled={isSubmitting} onClick={() => setIsModalOpen(false)} className="text-[#71717A] hover:text-[#1A1A1A] hover:bg-slate-200 p-2 rounded-xl transition-colors disabled:opacity-50 cursor-pointer">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="absolute inset-0 bg-gray-900/40 backdrop-blur-xs" onClick={() => !isSubmitting && setIsModalOpen(false)}></div>
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-xl w-full sm:max-w-xl relative z-10 overflow-hidden flex flex-col h-[92vh] sm:h-auto sm:max-h-[90vh]">
+            <div className="p-4 sm:p-6 border-b border-[#E2E8F0] flex justify-between items-center bg-slate-50/50">
+              <h2 className="text-[18px] sm:text-[20px] font-bold text-[#1A1A1A]">{editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}</h2>
+              <button disabled={isSubmitting} onClick={() => setIsModalOpen(false)} className="text-[#71717A] hover:text-[#1A1A1A] hover:bg-slate-200 w-10 h-10 flex items-center justify-center rounded-xl transition-colors disabled:opacity-50 cursor-pointer" aria-label="Tutup">
                 <X size={20} />
               </button>
             </div>
             
-            <div className="p-6 overflow-y-auto flex-1">
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1">
               <form id="addProductForm" onSubmit={handleSubmit} className="space-y-6">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[14px] font-semibold text-[#333333] mb-2">Kategori Sepatu</label>
                     <select 
@@ -973,7 +973,7 @@ export default function Products() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[14px] font-semibold text-[#333333] mb-2">Harga Jual (Rp)</label>
                     {editingProduct && (
@@ -1001,7 +1001,7 @@ export default function Products() {
                 </div>
 
                 {/* HPP & Stok Minimum Alert */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[14px] font-semibold text-[#333333] mb-2">HPP / Biaya Pokok (Rp)</label>
                     <input 
@@ -1027,7 +1027,7 @@ export default function Products() {
                 </div>
 
                 {/* Berat & Status Produk */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[14px] font-semibold text-[#333333] mb-2">Estimasi Berat (gram)</label>
                     <input 
@@ -1053,7 +1053,7 @@ export default function Products() {
                 </div>
 
                 {/* Varian Warna & Bahan */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[14px] font-semibold text-[#333333] mb-2">Warna Utama</label>
                     <input 
@@ -1412,12 +1412,12 @@ export default function Products() {
                 </div>
               </form>
             </div>
-            <div className="p-6 border-t border-[#E2E8F0] flex justify-end gap-3 bg-slate-50/50">
+            <div className="p-4 sm:p-6 border-t border-[#E2E8F0] flex flex-col sm:flex-row justify-end gap-2.5 sm:gap-3 bg-slate-50/50">
               <button 
                 type="button"
                 disabled={isSubmitting}
                 onClick={() => setIsModalOpen(false)}
-                className="px-5 py-2.5 rounded-lg text-[14px] font-medium text-[#71717A] hover:bg-slate-200 transition-colors disabled:opacity-50 cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-lg text-[14px] font-medium text-[#71717A] hover:bg-slate-200 transition-colors disabled:opacity-50 cursor-pointer order-2 sm:order-1"
               >
                 Batal
               </button>
@@ -1425,7 +1425,7 @@ export default function Products() {
                 type="submit"
                 form="addProductForm"
                 disabled={isSubmitting}
-                className="bg-[#5c1616] hover:bg-[#400f0f] text-white px-6 py-2.5 rounded-lg text-[14px] font-semibold transition-colors shadow-xs active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto bg-[#5c1616] hover:bg-[#400f0f] text-white px-6 py-2.5 rounded-lg text-[14px] font-semibold transition-colors shadow-xs active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer order-1 sm:order-2"
               >
                 {isSubmitting ? (
                   <>

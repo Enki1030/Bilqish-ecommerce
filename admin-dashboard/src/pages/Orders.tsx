@@ -512,7 +512,7 @@ export default function Orders() {
                     </div>
 
                     {/* Middle: Address & Summary */}
-                    <div className="lg:col-span-3 text-xs border-l lg:border-r border-gray-100 px-0 lg:px-4 space-y-2">
+                    <div className="lg:col-span-3 text-xs border-t lg:border-t-0 lg:border-l lg:border-r border-gray-100 pt-3 lg:pt-0 px-0 lg:px-4 space-y-2">
                       <div>
                         <span className="text-gray-400 font-normal">Alamat Pengiriman:</span>
                         <p className="text-gray-800 font-normal line-clamp-2 mt-0.5">{order.customer_address || 'Tidak ada alamat'}</p>
@@ -524,12 +524,12 @@ export default function Orders() {
                     </div>
 
                     {/* Right: Quick Action Buttons & Status Changer */}
-                    <div className="lg:col-span-2 flex flex-col gap-2 justify-center">
+                    <div className="lg:col-span-2 flex flex-col gap-2 justify-center border-t lg:border-t-0 border-gray-100 pt-3 lg:pt-0">
                       {/* Contextual Quick Action Button */}
                       {['Belum Diproses', 'Pesanan Baru'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Diproses')}
-                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <CheckCircle2 size={13} /> Proses Pesanan
                         </button>
@@ -538,7 +538,7 @@ export default function Orders() {
                       {currentSt === 'Diproses' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Siap Pickup')}
-                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <Truck size={13} /> Siap Pickup
                         </button>
@@ -547,7 +547,7 @@ export default function Orders() {
                       {currentSt === 'Siap Pickup' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Diterima Ekspedisi')}
-                          className="w-full bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <Truck size={13} /> Serahkan Ekspedisi
                         </button>
@@ -556,7 +556,7 @@ export default function Orders() {
                       {currentSt === 'Gagal Pickup' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Siap Pickup')}
-                          className="w-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <RefreshCw size={13} /> Coba Pickup Lagi
                         </button>
@@ -565,7 +565,7 @@ export default function Orders() {
                       {['Diterima Ekspedisi', 'Dikirim'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dalam Pengiriman')}
-                          className="w-full bg-purple-600 hover:bg-purple-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-purple-600 hover:bg-purple-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <Truck size={13} /> Dalam Pengiriman
                         </button>
@@ -574,7 +574,7 @@ export default function Orders() {
                       {currentSt === 'Dalam Pengiriman' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Tiba di Tujuan')}
-                          className="w-full bg-teal-600 hover:bg-teal-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-teal-600 hover:bg-teal-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <CheckCircle2 size={13} /> Tiba di Tujuan
                         </button>
@@ -583,7 +583,7 @@ export default function Orders() {
                       {currentSt === 'Tiba di Tujuan' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Selesai')}
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <CheckCircle2 size={13} /> Konfirmasi Selesai
                         </button>
@@ -592,7 +592,7 @@ export default function Orders() {
                       {currentSt === 'Pengiriman Gagal' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dalam Pengiriman')}
-                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <RefreshCw size={13} /> Kirim Ulang
                         </button>
@@ -601,7 +601,7 @@ export default function Orders() {
                       {['Komplain / Retur', 'Komplain', 'Retur'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dikembalikan')}
-                          className="w-full bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                          className="w-full bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
                         >
                           <RotateCcw size={13} /> Proses Pengembalian
                         </button>

@@ -39,10 +39,11 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }: Sidebar
             Ball<span className="text-gray-400 font-normal">qish</span>
           </h1>
 
-          {/* Close button on mobile */}
+          {/* Close button on mobile (min 44px touch target) */}
           <button 
             onClick={onCloseMobile}
-            className="md:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 transition-colors"
+            className="md:hidden w-11 h-11 flex items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 transition-colors cursor-pointer"
+            aria-label="Tutup Menu"
           >
             <X size={20} />
           </button>
@@ -99,7 +100,7 @@ export default function Sidebar({ isMobileOpen = false, onCloseMobile }: Sidebar
         <div className="p-4 border-t border-[#E2E8F0]">
           <button 
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-2.5 w-full rounded-lg text-[14px] font-medium text-[#71717A] hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+            className="flex items-center gap-3 px-4 py-3 w-full rounded-lg text-[14px] font-medium text-[#71717A] hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
           >
             <LogOut size={18} />
             <span>Keluar</span>

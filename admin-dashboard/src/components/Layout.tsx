@@ -9,11 +9,11 @@ export default function Layout() {
   return (
     <div className="flex flex-col md:flex-row min-h-screen bg-gray-50 font-sans">
       {/* Mobile Top App Bar (Visible on < md screens) */}
-      <header className="md:hidden bg-white border-b border-[#E2E8F0] px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
+      <header className="md:hidden bg-white border-b border-[#E2E8F0] px-4 py-3 flex items-center justify-between sticky top-0 z-30 shadow-2xs">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsMobileOpen(true)}
-            className="p-2 -ml-1 text-[#1A1A1A] hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+            className="w-10 h-10 -ml-1 text-[#1A1A1A] hover:bg-gray-100 rounded-lg flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Buka Menu"
           >
             <Menu size={22} />
@@ -23,7 +23,7 @@ export default function Layout() {
           </h1>
         </div>
 
-        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+        <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
           Admin Online
         </span>
       </header>
