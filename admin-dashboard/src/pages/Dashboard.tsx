@@ -455,12 +455,12 @@ export default function Dashboard() {
 
           <div className="my-6 space-y-2">
             <div className="flex flex-wrap items-baseline gap-3">
-              <span className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight font-sans">
+              <span className="text-4xl sm:text-5xl font-medium text-slate-900 tracking-tight font-sans">
                 Rp {stats.revenue.toLocaleString('id-ID')}
               </span>
 
               {/* Dynamic Comparison Badge */}
-              <span className={`text-xs font-bold px-2.5 py-1 rounded-full border inline-flex items-center gap-1 ${
+              <span className={`text-xs font-semibold px-2.5 py-1 rounded-full border inline-flex items-center gap-1 ${
                 stats.revenueDiff >= 0 
                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200' 
                   : 'bg-rose-50 text-rose-700 border-rose-200'
@@ -470,7 +470,7 @@ export default function Dashboard() {
             </div>
 
             <p className="text-xs text-slate-500">
-              Periode sebelumnya: <span className="font-semibold text-slate-700">Rp {stats.previousRevenue.toLocaleString('id-ID')}</span>
+              Periode sebelumnya: <span className="font-medium text-slate-700">Rp {stats.previousRevenue.toLocaleString('id-ID')}</span>
               {stats.revenueDiff !== 0 && (
                 <span className="ml-1 text-slate-400">
                   ({stats.revenueDiff > 0 ? `+Rp ${stats.revenueDiff.toLocaleString('id-ID')}` : `-Rp ${Math.abs(stats.revenueDiff).toLocaleString('id-ID')}`})
@@ -542,13 +542,13 @@ export default function Dashboard() {
         {/* Card 1: Pesanan Baru */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Pesanan Baru</span>
+            <span className="text-xs font-medium">Pesanan Baru</span>
             <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
               <ShoppingBag size={16} />
             </div>
           </div>
           <div className="my-3">
-            <span className="text-2xl font-bold text-slate-900">{stats.newOrdersCount}</span>
+            <span className="text-3xl font-medium text-slate-900">{stats.newOrdersCount}</span>
             <span className="text-xs text-slate-500 ml-1.5">menunggu diproses</span>
           </div>
           <a href="/orders" className="text-xs text-[#5c1616] font-medium hover:underline inline-flex items-center gap-1">
@@ -559,13 +559,13 @@ export default function Dashboard() {
         {/* Card 2: Pesanan Aktif */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Sedang Berjalan</span>
+            <span className="text-xs font-medium">Sedang Berjalan</span>
             <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
               <Package size={16} />
             </div>
           </div>
           <div className="my-3">
-            <span className="text-2xl font-bold text-slate-900">{stats.activeOrdersCount}</span>
+            <span className="text-3xl font-medium text-slate-900">{stats.activeOrdersCount}</span>
             <span className="text-xs text-slate-500 ml-1.5">dalam pengiriman</span>
           </div>
           <a href="/orders" className="text-xs text-[#5c1616] font-medium hover:underline inline-flex items-center gap-1">
@@ -576,13 +576,13 @@ export default function Dashboard() {
         {/* Card 3: Pesanan Selesai */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Selesai / Lunas</span>
+            <span className="text-xs font-medium">Selesai / Lunas</span>
             <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
               <CheckCircle2 size={16} />
             </div>
           </div>
           <div className="my-3">
-            <span className="text-2xl font-bold text-slate-900">{completedOrdersCount}</span>
+            <span className="text-3xl font-medium text-slate-900">{completedOrdersCount}</span>
             <span className="text-xs text-slate-500 ml-1.5">transaksi sukses</span>
           </div>
           <span className="text-xs text-emerald-700 font-medium">Tingkat sukses: {successRate}%</span>
@@ -591,13 +591,13 @@ export default function Dashboard() {
         {/* Card 4: Komplain & Kendala */}
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-semibold">Perlu Perhatian</span>
+            <span className="text-xs font-medium">Perlu Perhatian</span>
             <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center">
               <AlertCircle size={16} />
             </div>
           </div>
           <div className="my-3">
-            <span className="text-2xl font-bold text-slate-900">{stats.complaintCount + stats.failedShipmentCount}</span>
+            <span className="text-3xl font-medium text-slate-900">{stats.complaintCount + stats.failedShipmentCount}</span>
             <span className="text-xs text-slate-500 ml-1.5">komplain / retur</span>
           </div>
           <a href="/orders" className="text-xs text-rose-700 font-medium hover:underline inline-flex items-center gap-1">
@@ -610,7 +610,7 @@ export default function Dashboard() {
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-7 space-y-6">
         <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 pb-4 border-b border-slate-100">
           <div>
-            <h2 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2">
+            <h2 className="text-base font-semibold text-slate-900 tracking-tight flex items-center gap-2">
               <TrendingUp size={18} className="text-[#5c1616]" /> Tren Aktivitas Toko
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">Analisis pertumbuhan volume dan nilai transaksi berkala.</p>
@@ -639,8 +639,8 @@ export default function Dashboard() {
             }`}
           >
             <span className="text-xs text-slate-500 block">Total Pesanan</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">{trendMetrics.orders.count}</div>
-            <div className={`text-[11px] font-semibold mt-1 ${trendMetrics.orders.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            <div className="text-2xl font-medium text-slate-900 mt-1">{trendMetrics.orders.count}</div>
+            <div className={`text-[11px] font-medium mt-1 ${trendMetrics.orders.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
               {trendMetrics.orders.growth >= 0 ? `+${trendMetrics.orders.growth}%` : `${trendMetrics.orders.growth}%`}
             </div>
           </button>
@@ -654,8 +654,8 @@ export default function Dashboard() {
             }`}
           >
             <span className="text-xs text-slate-500 block">Sepatu Terjual</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">{trendMetrics.items.count} <span className="text-xs font-normal text-slate-400">pasang</span></div>
-            <div className={`text-[11px] font-semibold mt-1 ${trendMetrics.items.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            <div className="text-2xl font-medium text-slate-900 mt-1">{trendMetrics.items.count} <span className="text-xs font-normal text-slate-400">pasang</span></div>
+            <div className={`text-[11px] font-medium mt-1 ${trendMetrics.items.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
               {trendMetrics.items.growth >= 0 ? `+${trendMetrics.items.growth}%` : `${trendMetrics.items.growth}%`}
             </div>
           </button>
@@ -669,8 +669,8 @@ export default function Dashboard() {
             }`}
           >
             <span className="text-xs text-slate-500 block">Pesanan Batal</span>
-            <div className="text-xl font-bold text-slate-900 mt-1">{trendMetrics.cancelled.count}</div>
-            <div className={`text-[11px] font-semibold mt-1 ${trendMetrics.cancelled.growth <= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            <div className="text-2xl font-medium text-slate-900 mt-1">{trendMetrics.cancelled.count}</div>
+            <div className={`text-[11px] font-medium mt-1 ${trendMetrics.cancelled.growth <= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
               {trendMetrics.cancelled.growth >= 0 ? `+${trendMetrics.cancelled.growth}%` : `${trendMetrics.cancelled.growth}%`}
             </div>
           </button>
@@ -684,8 +684,8 @@ export default function Dashboard() {
             }`}
           >
             <span className="text-xs text-slate-500 block">Nominal Transaksi</span>
-            <div className="text-xl font-bold text-[#5c1616] mt-1">Rp {trendMetrics.revenue.count.toLocaleString('id-ID')}</div>
-            <div className={`text-[11px] font-semibold mt-1 ${trendMetrics.revenue.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
+            <div className="text-2xl font-medium text-[#5c1616] mt-1">Rp {trendMetrics.revenue.count.toLocaleString('id-ID')}</div>
+            <div className={`text-[11px] font-medium mt-1 ${trendMetrics.revenue.growth >= 0 ? 'text-emerald-700' : 'text-rose-600'}`}>
               {trendMetrics.revenue.growth >= 0 ? `+${trendMetrics.revenue.growth}%` : `${trendMetrics.revenue.growth}%`}
             </div>
           </button>
@@ -698,17 +698,21 @@ export default function Dashboard() {
               const val = activeTrendTab === 'orders' ? day.orders :
                           activeTrendTab === 'items' ? day.items :
                           activeTrendTab === 'cancelled' ? day.cancelled : day.revenue;
-              const heightPct = Math.max((val / chartDailyData.maxVal) * 100, 8);
+              const heightPct = Math.max((val / chartDailyData.maxVal) * 100, 6);
 
               return (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end group">
-                  <span className="text-[10px] font-semibold text-slate-700 opacity-0 group-hover:opacity-100 transition-opacity bg-white px-1.5 py-0.5 rounded border border-slate-200 shadow-xs">
+                  <span className="text-[10px] font-medium text-slate-700 opacity-0 group-hover:opacity-100 transition-opacity bg-white px-1.5 py-0.5 rounded border border-slate-200 shadow-xs">
                     {activeTrendTab === 'revenue' ? `Rp ${(val/1000).toFixed(0)}k` : val}
                   </span>
                   <div 
-                    style={{ height: `${heightPct}%` }}
-                    className={`w-full max-w-[32px] rounded-t transition-all ${
-                      activeTrendTab === 'cancelled' ? 'bg-rose-400 group-hover:bg-rose-500' : 'bg-[#5c1616] group-hover:bg-[#400f0f]'
+                    style={{ height: val === 0 ? '4px' : `${heightPct}%` }}
+                    className={`w-full max-w-[28px] rounded-t transition-all ${
+                      val === 0 
+                        ? 'bg-slate-200' 
+                        : activeTrendTab === 'cancelled' 
+                          ? 'bg-rose-400 group-hover:bg-rose-500' 
+                          : 'bg-[#5c1616] group-hover:bg-[#400f0f]'
                     }`}
                   ></div>
                   <span className="text-[10px] text-slate-400 font-medium truncate w-full text-center">{day.date}</span>
