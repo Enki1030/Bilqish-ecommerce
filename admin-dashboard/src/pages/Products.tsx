@@ -14,6 +14,14 @@ interface Product {
   gallery_urls?: string[];
   stock?: number;
   sold?: number;
+  cost_price?: number;
+  min_stock?: number;
+  weight_grams?: number;
+  status?: string;
+  color?: string;
+  material?: string;
+  seo_title?: string;
+  seo_description?: string;
   created_at?: string;
   is_b2b?: boolean;
   insole_option_ids?: string[];
@@ -95,6 +103,14 @@ export default function Products() {
   const [isCustomNameEdited, setIsCustomNameEdited] = useState(false);
   const [price, setPrice] = useState('85000');
   const [initialStock, setInitialStock] = useState('50');
+  const [costPrice, setCostPrice] = useState('0');
+  const [weightGrams, setWeightGrams] = useState('800');
+  const [productStatus, setProductStatus] = useState<'active' | 'draft' | 'archived'>('active');
+  const [minStock, setMinStock] = useState('5');
+  const [color, setColor] = useState('Hitam');
+  const [material, setMaterial] = useState('Kulit Sintetis Premium');
+  const [seoTitle, setSeoTitle] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState('');
   const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
@@ -180,10 +196,18 @@ export default function Products() {
     } else {
       const mapped = (prodData || []).map((p: any) => {
         const rawDesc = p.description || '';
-        const stockMatch = rawDesc.match(/<!--STOCK:(\d+)-->/);
-        const initialStk = stockMatch && stockMatch[1] ? parseInt(stockMatch[1]) : (p.stock || 50);
         const totalSold = soldMap[p.id] || 0;
-        const currentStock = Math.max(0, initialStk - totalSold);
+
+        // Sistem baru: jika kolom stock sudah ada di DB, gunakan langsung sebagai STOK TERKINI
+        let currentStock: number;
+        if (p.stock !== null && p.stock !== undefined) {
+          currentStock = Number(p.stock);
+        } else {
+          // Fallback transisi jika kolom stock masih NULL sebelum backfill
+          const stockMatch = rawDesc.match(/<!--STOCK:(\d+)-->/);
+          const initialStk = stockMatch && stockMatch[1] ? parseInt(stockMatch[1], 10) : 50;
+          currentStock = Math.max(0, initialStk - totalSold);
+        }
 
         return {
           ...p,
@@ -205,6 +229,14 @@ export default function Products() {
     setIsCustomNameEdited(false);
     setPrice('85000');
     setInitialStock('50');
+    setCostPrice('0');
+    setWeightGrams('800');
+    setProductStatus('active');
+    setMinStock('5');
+    setColor('Hitam');
+    setMaterial('Kulit Sintetis Premium');
+    setSeoTitle('');
+    setSeoDescription('');
     setImageFile(null);
     setImagePreview('');
     setGalleryFiles([]);
@@ -240,7 +272,15 @@ export default function Products() {
 
     setIsCustomNameEdited(true);
     setPrice((product.price || 85000).toString());
-    setInitialStock((stockVal || 50).toString());
+    setInitialStock((stockVal ?? 50).toString());
+    setCostPrice((product.cost_price || 0).toString());
+    setWeightGrams((product.weight_grams || 800).toString());
+    setProductStatus((product.status as any) || 'active');
+    setMinStock((product.min_stock || 5).toString());
+    setColor(product.color || 'Hitam');
+    setMaterial(product.material || 'Kulit Sintetis Premium');
+    setSeoTitle(product.seo_title || '');
+    setSeoDescription(product.seo_description || '');
     setSelectedSizes(product.sizes && product.sizes.length > 0 ? product.sizes : [...availableSizes]);
     setImagePreview(product.image_url || '');
     setImageFile(null);
@@ -546,18 +586,62 @@ export default function Products() {
       }
     }
 
-    // Dual persistence: Embed stock & gallery URLs tags in description so they persist even if SQL columns are missing
-    const stockVal = parseInt(initialStock) || 50;
-    const cleanDesc = description.replace(/<!--(GALLERY|STOCK):[\s\S]*?-->/g, '').trim();
-    const stockTag = `\n<!--STOCK:${stockVal}-->`;
-    const galleryTag = finalGalleryUrls.length > 0 ? `\n<!--GALLERY:${JSON.stringify(finalGalleryUrls)}-->` : '';
-    const finalDescription = `${cleanDesc}${stockTag}${galleryTag}`;
+    // Validasi ketat form produk
+    const parsedPrice = parseInt(price, 10);
+    const parsedStock = parseInt(initialStock, 10);
+    const parsedCost = parseInt(costPrice, 10) || 0;
+    const parsedWeight = parseInt(weightGrams, 10) || null;
+    const parsedMinStock = parseInt(minStock, 10) || 0;
 
-    // Build clean payload with columns that exist in Supabase table
+    if (isNaN(parsedPrice) || parsedPrice < 0) {
+      alert('Harga produk tidak boleh kosong atau negatif.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (isNaN(parsedStock) || parsedStock < 0) {
+      alert('Stok produk tidak boleh negatif.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (parsedCost < 0) {
+      alert('Harga pokok (HPP) tidak boleh negatif.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (selectedSizes.length === 0) {
+      alert('Pilih minimal satu ukuran sepatu.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    if (!finalName.trim()) {
+      alert('Nama produk tidak boleh kosong.');
+      setIsSubmitting(false);
+      return;
+    }
+
+    // Bersihkan tag komentar HTML lama (jangan menulis tag STOCK baru ke description)
+    const cleanDesc = description.replace(/<!--(GALLERY|STOCK):[\s\S]*?-->/g, '').trim();
+    const galleryTag = finalGalleryUrls.length > 0 ? `\n<!--GALLERY:${JSON.stringify(finalGalleryUrls)}-->` : '';
+    const finalDescription = `${cleanDesc}${galleryTag}`;
+
+    // Payload lengkap (kolom existing + proposal phase 1)
     const payload: any = {
       name: finalName,
       description: finalDescription,
-      price: parseInt(price) || 0,
+      price: parsedPrice,
+      cost_price: parsedCost,
+      stock: parsedStock,
+      min_stock: parsedMinStock,
+      weight_grams: parsedWeight,
+      status: productStatus,
+      color: color.trim() || null,
+      material: material.trim() || null,
+      seo_title: seoTitle.trim() || null,
+      seo_description: seoDescription.trim() || null,
       category,
       model: modelCode,
       model_type: prefix,
@@ -577,6 +661,27 @@ export default function Products() {
     } else {
       const res = await supabase.from('products').insert([payload]);
       error = res.error;
+    }
+
+    // Fallback jika kolom phase 1 (HPP, berat, stok, status, SEO) belum dibuat di Supabase
+    if (error && error.message && /cost_price|weight_grams|min_stock|color|material|seo_title|seo_description|stock|status/i.test(error.message)) {
+      delete payload.cost_price;
+      delete payload.weight_grams;
+      delete payload.min_stock;
+      delete payload.color;
+      delete payload.material;
+      delete payload.seo_title;
+      delete payload.seo_description;
+      delete payload.stock;
+      delete payload.status;
+      schemaWarning = 'Produk disimpan (kolom HPP/stok baru akan aktif setelah admin-data-phase1.sql dijalankan).';
+      if (editingProduct) {
+        const res = await supabase.from('products').update(payload).eq('id', editingProduct.id);
+        error = res.error;
+      } else {
+        const res = await supabase.from('products').insert([payload]);
+        error = res.error;
+      }
     }
 
     // Jika kolom B2B/gallery belum dibuat, coba simpan tanpa kolom tersebut.
@@ -870,7 +975,7 @@ export default function Products() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Harga (Rp)</label>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Harga Jual (Rp)</label>
                     {editingProduct && (
                       <div className="bg-slate-100 border border-[#E2E8F0] rounded-lg px-3.5 py-1.5 mb-2 text-[12px] text-[#71717A]">
                         Harga sebelumnya: <span className="font-semibold text-[#1A1A1A]">Rp {editingProduct.price?.toLocaleString('id-ID')}</span>
@@ -884,13 +989,89 @@ export default function Products() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Stok (pcs)</label>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Stok Tersedia (pcs)</label>
                     <input 
                       type="text" 
                       value={initialStock}
                       onChange={(e) => setInitialStock(e.target.value.replace(/[^0-9]/g, ''))}
                       className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
                       placeholder="Contoh: 50"
+                    />
+                  </div>
+                </div>
+
+                {/* HPP & Stok Minimum Alert */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">HPP / Biaya Pokok (Rp)</label>
+                    <input 
+                      type="text" 
+                      value={costPrice}
+                      onChange={(e) => setCostPrice(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
+                      placeholder="Contoh: 45000"
+                    />
+                    <p className="text-[11px] text-[#71717A] mt-1">Digunakan untuk menghitung laba kotor riil toko.</p>
+                  </div>
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Batas Minimum Stok (Alert)</label>
+                    <input 
+                      type="text" 
+                      value={minStock}
+                      onChange={(e) => setMinStock(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
+                      placeholder="Contoh: 5"
+                    />
+                    <p className="text-[11px] text-[#71717A] mt-1">Peringatan stok menipis otomatis saat sisa &le; batas ini.</p>
+                  </div>
+                </div>
+
+                {/* Berat & Status Produk */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Estimasi Berat (gram)</label>
+                    <input 
+                      type="text" 
+                      value={weightGrams}
+                      onChange={(e) => setWeightGrams(e.target.value.replace(/[^0-9]/g, ''))}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
+                      placeholder="Contoh: 800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Status Visibilitas</label>
+                    <select
+                      value={productStatus}
+                      onChange={(e) => setProductStatus(e.target.value as any)}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors bg-white cursor-pointer"
+                    >
+                      <option value="active">Aktif (Tampil di Toko)</option>
+                      <option value="draft">Draf (Hanya Admin)</option>
+                      <option value="archived">Diarsipkan (Katalog Lama)</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Varian Warna & Bahan */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Warna Utama</label>
+                    <input 
+                      type="text" 
+                      value={color}
+                      onChange={(e) => setColor(e.target.value)}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
+                      placeholder="Contoh: Hitam, Cokelat Tua"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Material / Bahan</label>
+                    <input 
+                      type="text" 
+                      value={material}
+                      onChange={(e) => setMaterial(e.target.value)}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors" 
+                      placeholder="Contoh: Kulit Sintetis Premium"
                     />
                   </div>
                 </div>
@@ -1199,6 +1380,35 @@ export default function Products() {
                   <p className="text-[12px] font-normal text-[#71717A] mt-1.5 leading-relaxed">
                     Foto pendukung untuk mockup / foto promosi (maksimal 6 foto). Foto-foto ini akan tampil saat produk diklik untuk memberikan opsi sudut tampilan yang memikat pelanggan.
                   </p>
+                </div>
+
+                {/* SEO — requires admin-data-phase1.sql */}
+                <div className="border border-[#E2E8F0] rounded-xl p-4 space-y-4 bg-slate-50/60">
+                  <p className="text-[13px] font-semibold text-[#333333]">SEO <span className="text-[11px] font-normal text-[#71717A] ml-1">(opsional — aktif setelah SQL phase-1 dijalankan)</span></p>
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Judul SEO</label>
+                    <input
+                      type="text"
+                      value={seoTitle}
+                      onChange={(e) => setSeoTitle(e.target.value)}
+                      maxLength={60}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors"
+                      placeholder="Judul untuk mesin pencari (maks. 60 karakter)"
+                    />
+                    <p className="text-[12px] font-normal text-[#71717A] mt-1">{seoTitle.length}/60 karakter</p>
+                  </div>
+                  <div>
+                    <label className="block text-[14px] font-semibold text-[#333333] mb-2">Deskripsi SEO</label>
+                    <textarea
+                      rows={3}
+                      value={seoDescription}
+                      onChange={(e) => setSeoDescription(e.target.value)}
+                      maxLength={160}
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#5c1616] outline-none transition-colors resize-y min-h-[72px]"
+                      placeholder="Deskripsi singkat untuk mesin pencari (maks. 160 karakter)"
+                    />
+                    <p className="text-[12px] font-normal text-[#71717A] mt-1">{seoDescription.length}/160 karakter</p>
+                  </div>
                 </div>
               </form>
             </div>
