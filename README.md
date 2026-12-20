@@ -244,6 +244,24 @@ Buka `http://127.0.0.1:4321/`. Untuk hasil `build:live`, `serve:live` menjalanka
 
 Di mode server, perubahan katalog terlihat pada kunjungan atau reload halaman berikutnya. Build dilakukan ketika kode atau konfigurasi berubah. Admin tetap mengambil data langsung dari Supabase. Untuk hosting Cloudflare dengan perilaku yang sama, storefront perlu dijalankan di **Cloudflare Workers** dengan adapter Astro. Build dengan `BALLQISH_STOREFRONT_RUNTIME=cloudflare` dan `npm run build`. Adapter menghasilkan konfigurasi di `dist/server/wrangler.json` dari pengaturan proyek. Uji domain preview sebelum mengalihkan domain toko.
 
+### Storefront dinamis di Cloudflare Workers
+
+Hubungkan Worker `ballqish-ecommerce` ke branch `main`, gunakan root `ecommerce`, build command `npm run build:cloudflare`, dan deploy command `npx wrangler deploy --config dist/server/wrangler.json`. Atur `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_ANON_KEY`, dan `PUBLIC_STOREFRONT_ORIGIN` pada **Build variables**. Untuk key frontend gunakan key `anon` dari proyek Supabase yang sama, karena detail produk juga menggunakannya pada header Bearer. Admin tetap dapat memakai Pages.
+
+Untuk checkout demo dengan katalog Ballqish-project, isi `PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY` pada **Build variables**. Pada **Variables and Secrets** milik Worker, isi:
+
+| Variabel | Nilai |
+| --- | --- |
+| `BALLQISH_DEMO_CHECKOUT` | `1` |
+| `BALLQISH_DEMO_HOSTED_ORIGIN` | Satu origin HTTPS demo, misalnya `https://ballqish.com`, tanpa `/` di akhir |
+| `BALLQISH_DEMO_BUYERS` | Email terverifikasi peserta demo, pisahkan dengan koma |
+| `SHIPPING_ORIGIN_ID`, `SHIPPING_PACKAGING_WEIGHT_GRAMS` | ID asal RajaOngkir dan berat kemasan dalam gram |
+| `BALLQISH_DEMO_SERVICE_ROLE_KEY` | Secret service role dari Ballqish-project |
+| `MIDTRANS_SANDBOX_SERVER_KEY`, `MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY` | Server Key dan Signature Secret Key Midtrans Sandbox |
+| `RAJAONGKIR_API_KEY`, `SHIPPING_QUOTE_SECRET` | Secret tarif RajaOngkir dan secret penandatangan kutipan ongkir |
+
+Worker mengarahkan notifikasi transaksi demo ke `/api/local-shipping/midtrans-webhook` pada origin demo. Izinkan konfigurasi override notifikasi pada akun Midtrans Sandbox dan verifikasi webhook serta rekonsiliasi sebelum demo. Uji dulu di origin `workers.dev` dengan allowlist akun demo. Untuk memakai `ballqish.com`, alihkan Custom Domain ke Worker setelah pengujian dan sesuaikan `BALLQISH_DEMO_HOSTED_ORIGIN`, `PUBLIC_STOREFRONT_ORIGIN`, dan redirect login Supabase. Demo menggunakan QRIS Sandbox dengan pesanan dan stok di database Ballqish-project.
+
 Checkout QRIS berjalan dari localhost dengan Ballqish-staging. Astro membuka toko di `http://localhost:4216`, sementara webhook Sandbox masuk ke Edge Function staging yang dapat dijangkau Midtrans. Katalog biasa dapat tetap berjalan di port 4321. Jalankan ini dari folder `ecommerce` di Windows:
 
 ```powershell

@@ -1,10 +1,12 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import AddressModal from '../components/AddressModal.astro';
+import { demoProjectOrigin, getDemoCheckout } from '../lib/server/demo-checkout.mjs';
 const staging = import.meta.env.MODE === 'staging';
-const productionProject = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/$/, '') === 'https://iajpmjeqgxouqltqrwgp.supabase.co';
-const onLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname);
-const demoCheckout = productionProject && process.env.BALLQISH_DEMO_CHECKOUT === '1' && onLoopback;
+const backendOrigin = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
+const productionProject = backendOrigin === demoProjectOrigin;
+const { enabled: demoCheckout, loopback: onLoopback } = getDemoCheckout(Astro.url, backendOrigin, process.env);
+Astro.response.headers.set('Cache-Control', 'no-store');
 const localShipping = demoCheckout || staging || (import.meta.env.DEV && process.env.BALLQISH_LOCAL_SHIPPING === '1');
 const sandboxClientKey = staging || demoCheckout ? import.meta.env.PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY : undefined;
 const sandboxPayment = sandboxClientKey?.startsWith('SB-Mid-client-') === true;
@@ -13,8 +15,8 @@ const sandboxPayment = sandboxClientKey?.startsWith('SB-Mid-client-') === true;
 <Layout title="Checkout - Ballqish Shoes">
   {productionProject && !(demoCheckout && sandboxPayment) ? (
     <section data-theme="editorial" class="mx-auto max-w-2xl px-6 py-16">
-      <h1 class="display-font text-4xl text-ink">Pembayaran live belum tersedia</h1>
-      <p class="mt-4 text-ink/70">Uji QRIS dilakukan di toko Sandbox Ballqish.</p>
+      <h1 class="display-font text-4xl text-ink">Checkout demo belum aktif</h1>
+      <p class="mt-4 text-ink/70">Pembayaran demo Ballqish menggunakan QRIS Midtrans Sandbox.</p>
       {onLoopback && (
         <p class="mt-3 text-ink/70">Port ini memakai Ballqish-project. Untuk demo dengan katalog ini, jalankan <code>npm run checkout:demo</code> dari folder <code>ecommerce</code>.</p>
       )}

@@ -11,6 +11,7 @@
     "checkout:demo": "powershell -NoProfile -File scripts/run-midtrans-demo.ps1",
     "build": "astro build",
     "build:live": "node scripts/build-live.mjs",
+    "build:cloudflare": "node scripts/build-live.mjs --cloudflare",
     "serve:live": "node dist/server/entry.mjs",
     "preview": "astro preview",
     "astro": "astro"

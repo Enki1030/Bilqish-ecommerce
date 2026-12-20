@@ -3,7 +3,7 @@
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import node from '@astrojs/node';
-import { defineConfig, fontProviders } from 'astro/config';
+import { defineConfig, fontProviders, sessionDrivers } from 'astro/config';
 
 import tailwindcss from '@tailwindcss/vite';
 
@@ -15,18 +15,24 @@ const demoCheckout = process.env.BALLQISH_DEMO_CHECKOUT === '1';
 // Resolve catalog routes on each request in dev so newly added products open immediately.
 const localDev = process.argv[2] === 'dev';
 const dynamic = localDev || stagingRuntime || storefrontRuntime || workersRuntime;
-const adapter = workersRuntime ? (await import('@astrojs/cloudflare')).default() : dynamic ? node({mode:'standalone'}) : undefined;
+const adapter = workersRuntime ? (await import('@astrojs/cloudflare')).default({ imageService: 'passthrough' })
+  : dynamic ? node({mode:'standalone'}) : undefined;
+const workerBuildVariables = ['PUBLIC_SUPABASE_URL', 'PUBLIC_SUPABASE_ANON_KEY',
+  'PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY', 'PUBLIC_STOREFRONT_ORIGIN'];
+const workerDefines = Object.fromEntries(workerBuildVariables.filter(name => process.env[name] !== undefined)
+  .map(name => [`import.meta.env.${name}`, JSON.stringify(process.env[name])]));
 
 // https://astro.build/config
 export default defineConfig({
   site: process.env.PUBLIC_STOREFRONT_ORIGIN || 'https://ballqish-ecommerce.pages.dev',
   output: dynamic ? 'server' : 'static',
   ...(adapter && { adapter }),
+  ...(workersRuntime && { session: { driver: sessionDrivers.memory() } }),
   integrations: [mdx(), ...(dynamic ? [] : [sitemap()]), {
     name: 'ballqish-local-shipping',
     hooks: {
       'astro:config:setup': ({ command, injectRoute }) => {
-        if (stagingRuntime || demoCheckout || (command === 'dev' && (process.env.BALLQISH_LOCAL_SHIPPING === '1'
+        if (workersRuntime || stagingRuntime || demoCheckout || (command === 'dev' && (process.env.BALLQISH_LOCAL_SHIPPING === '1'
             || process.env.BALLQISH_STAGING_SHIPPING === '1'))) {
           injectRoute({ pattern: '/api/local-shipping/[action]', entrypoint: './src/lib/server/shipping-endpoint.ts' });
         }
@@ -61,5 +67,6 @@ export default defineConfig({
 
   vite: {
     plugins: [tailwindcss()],
+    ...(workersRuntime && { define: workerDefines }),
   },
 });

@@ -8,7 +8,7 @@ export class PaymentError extends Error {
   constructor(code) { super(code); this.code=code; }
 }
 
-export function createMidtransSandbox({ serverKey, signatureSecret, fetcher = fetch } = {}) {
+export function createMidtransSandbox({ serverKey, signatureSecret, notificationUrl = notifications, fetcher = fetch } = {}) {
   if (typeof serverKey !== 'string' || !serverKey.startsWith('SB-Mid-server-')) throw new PaymentError('sandbox_unconfigured');
   const auth='Basic '+Buffer.from(serverKey+':').toString('base64');
   const normalizeAmount=value=>{
@@ -38,7 +38,7 @@ export function createMidtransSandbox({ serverKey, signatureSecret, fetcher = fe
         throw new PaymentError('payment_invalid_request');
       }
       const data=await request('https://app.sandbox.midtrans.com/snap/v1/transactions',{
-        method:'POST',headers:{'Content-Type':'application/json','X-Override-Notification':notifications},
+        method:'POST',headers:{'Content-Type':'application/json','X-Override-Notification':notificationUrl},
         body:JSON.stringify({transaction_details:{order_id:externalId,gross_amount:normalizeAmount(amount)},enabled_payments:channels,
           ...(expiresInMinutes!=null && {expiry:{unit:'minute',duration:expiresInMinutes}})}),
       });

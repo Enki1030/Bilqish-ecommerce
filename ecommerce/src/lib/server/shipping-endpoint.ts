@@ -6,6 +6,7 @@ import { createQuoteSigner } from './shipping-quote.mjs';
 import { createMidtransSandbox, PaymentError } from './midtrans-sandbox.mjs';
 import { applyMidtransNotification, reconcileSandboxPayment } from './midtrans-webhook.mjs';
 import { readBoundedBody } from './request-body.mjs';
+import { demoProjectOrigin, getDemoCheckout } from './demo-checkout.mjs';
 
 export const prerender = false;
 
@@ -14,13 +15,11 @@ const staging = import.meta.env.MODE === 'staging' && process.env.BALLQISH_STAGI
 const stagingFixture = staging && process.env.BALLQISH_STAGING_SHIPPING_FIXTURE === '1';
 const fixturePayment = stagingFixture && process.env.BALLQISH_STAGING_FIXTURE_PAYMENT === '1';
 const stagingOrigin = 'https://cwwcatlrwhbrkufeascd.supabase.co';
-const productionOrigin = 'https://iajpmjeqgxouqltqrwgp.supabase.co';
 const currency = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const counters = new Map<string, { minute: number; count: number }>();
 const inFlight = new Map<string, Promise<unknown>>();
 const lookups = new Map<string, { postalCode: string; expiresAt: number }>();
-const demoAttempts = new Map<string, { orderId: string; buyer: string; expiresAt: number }>();
 const clock = () => Date.now();
 function addressPostalCode(address: { postal_code?: string | null; full_address?: string | null }) {
   const saved = address.postal_code?.trim();
@@ -91,12 +90,13 @@ export const POST: APIRoute = async ({ request, params }) => {
   try {
     const backend = new URL(import.meta.env.PUBLIC_SUPABASE_URL);
     const local = import.meta.env.MODE !== 'staging' && ['127.0.0.1', 'localhost', '[::1]'].includes(backend.hostname);
-    const demo = process.env.BALLQISH_DEMO_CHECKOUT === '1' && !staging && backend.origin === productionOrigin;
-    if (demo && !['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname)) {
+    const requestUrl = new URL(request.url);
+    const access = getDemoCheckout(requestUrl, backend.origin, process.env);
+    const demo = access.enabled && !staging;
+    const hostedDemo = demo && access.hosted;
+    if (backend.origin === demoProjectOrigin && !demo) {
       throw new ShippingError('shipping_access_denied',403);
     }
-    const demoAccess = new Set((process.env.BALLQISH_DEMO_BUYERS ?? '').split(',')
-      .map(value => value.trim().toLowerCase()).filter(Boolean));
     const serviceKey = demo ? process.env.BALLQISH_DEMO_SERVICE_ROLE_KEY
       : staging ? process.env.BALLQISH_STAGING_SERVICE_ROLE_KEY : process.env.BALLQISH_LOCAL_SERVICE_ROLE_KEY;
     if (!(demo || (staging ? backend.href === stagingOrigin + '/' : local)) || !serviceKey
@@ -108,7 +108,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     });
     const sandboxServerKey=process.env.MIDTRANS_SANDBOX_SERVER_KEY;
     if (params.action === 'midtrans-webhook') {
-      if (!staging || !sandboxServerKey) return json({error:'sandbox_unconfigured'},503);
+      if (!(staging || hostedDemo) || !sandboxServerKey) return json({error:'sandbox_unconfigured'},503);
       const notification=await readBoundedBody(request,8192);
       if (notification===null) return json({error:'invalid_notification'},413);
       let event: unknown;
@@ -125,20 +125,19 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
     const origin = request.headers.get('origin');
     const browserOrigin=staging ? process.env.BALLQISH_STAGING_STOREFRONT_ORIGIN : undefined;
-    if (origin && origin !== (browserOrigin || new URL(request.url).origin)) {
+    if (origin && origin !== (browserOrigin || requestUrl.origin)) {
       throw new ShippingError('shipping_origin_denied',403);
     }
     const token = /^Bearer (\S+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
     if (!token) throw new ShippingError('shipping_access_denied', 401);
     const { data: { user }, error: authError } = await db.auth.getUser(token);
     if (authError || !user) throw new ShippingError('shipping_access_denied', 401);
-    if (demo && (!user.email_confirmed_at || (demoAccess.size > 0 && !demoAccess.has(user.email?.toLowerCase() ?? '')))) {
+    if (demo && (!user.email_confirmed_at || (access.buyers.size > 0 && !access.buyers.has(user.email?.toLowerCase() ?? '')))) {
       throw new ShippingError('checkout_demo_access_denied', 403);
     }
     if (stagingFixture && !/^fixture-customer-[ab]-[0-9a-f-]{36}@ballqish\.example$/.test(user.email ?? '')) {
       throw new ShippingError('shipping_access_denied',403);
     }
-    if (demo) for (const [key, entry] of demoAttempts) if (entry.expiresAt <= clock()) demoAttempts.delete(key);
     const minute = Math.floor(clock() / 60_000);
     for (const [id, entry] of counters) if (entry.minute !== minute) counters.delete(id);
     const counter = counters.get(user.id) ?? {minute, count: 0};
@@ -151,13 +150,16 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new ShippingError('shipping_bad_request', 400);
     if (demo && params.action === 'sandbox-status') {
       if (!uuid(input.orderId) || !uuid(input.attemptId)) throw new ShippingError('shipping_bad_request', 400);
-      const externalId = 'ballqish-sb-' + input.attemptId;
-      const attempt = demoAttempts.get(externalId);
-      if (!attempt || attempt.buyer !== user.id || attempt.orderId !== input.orderId) {
+      const { data: attempt, error } = await db.from('payment_attempts')
+        .select('external_order_id,orders!inner(user_id)')
+        .eq('orders.user_id', user.id).eq('order_id', input.orderId)
+        .eq('attempt_key', input.attemptId).eq('environment', 'sandbox').maybeSingle();
+      if (error) return json({error:'payment_pending_verification'},503);
+      if (!attempt) {
         throw new ShippingError('shipping_access_denied', 403);
       }
       try {
-        await reconcileSandboxPayment(externalId,createMidtransSandbox({serverKey:sandboxServerKey}),db);
+        await reconcileSandboxPayment(attempt.external_order_id,createMidtransSandbox({serverKey:sandboxServerKey}),db);
       } catch (error) {
         if (!(error instanceof PaymentError && error.code === 'payment_not_found')) {
           return json({error:'payment_pending_verification'},503);
@@ -168,14 +170,11 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (params.action === 'sandbox-payment') {
       if (!(staging || demo) || (stagingFixture && !fixturePayment) || !sandboxServerKey) return json({error:'sandbox_unconfigured'},503);
       if (!uuid(input.orderId) || !uuid(input.attemptId)) return json({error:'invalid_payment_request'},400);
-      const provider=createMidtransSandbox({serverKey:sandboxServerKey});
+      const provider=createMidtransSandbox({serverKey:sandboxServerKey,
+        notificationUrl: hostedDemo ? new URL('/api/local-shipping/midtrans-webhook', requestUrl).href : undefined});
       const {data:claim,error}=await db.rpc('claim_sandbox_snap',{target:input.orderId,buyer:user.id,attempt_key:input.attemptId});
       if (error || !claim) return json({error:'payment_unavailable'},409);
-      const rememberDemoAttempt = () => {
-        if (demo) demoAttempts.set('ballqish-sb-'+input.attemptId,{orderId:input.orderId,buyer:user.id,expiresAt:clock()+20*60_000});
-      };
       if (claim.status==='ready') {
-        rememberDemoAttempt();
         return json({token:claim.token});
       }
       if (claim.status!=='claimed') return json({error:'payment_pending_verification'},409);
@@ -184,7 +183,6 @@ export const POST: APIRoute = async ({ request, params }) => {
         const {token,checkoutUrl}=await provider.create({externalId:claim.externalId,amount:claim.amount,
           channels:['other_qris'],expiresInMinutes});
         const {data:saved,error:saveError}=await db.rpc('finish_sandbox_snap',{external_id:claim.externalId,token});
-        if (!saveError && saved) rememberDemoAttempt();
         return saveError || !saved ? json({error:'payment_pending_verification'},409) : json({token,checkoutUrl});
       } catch {
         await db.rpc('finish_sandbox_snap',{external_id:claim.externalId,token:null});
@@ -194,7 +192,8 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (params.action === 'search') {
       const search = typeof input.search === 'string' ? input.search.trim().replace(/\s+/g,' ') : '';
       if (search.length < 3 || search.length > 80) throw new ShippingError('shipping_invalid_search',400);
-      const destinations = await share('search:' + search.toLowerCase(), () => provider(demo).search(search));
+      const searchDestinations = () => provider(demo).search(search);
+      const destinations = await (hostedDemo ? searchDestinations() : share('search:' + search.toLowerCase(), searchDestinations));
       const expiresAt=clock()+5*60_000;
       for (const [key, value] of lookups) if (value.expiresAt<=clock()) lookups.delete(key);
       for (const d of destinations) lookups.set(user.id+'/'+d.id,{postalCode:d.postalCode,expiresAt});
@@ -205,10 +204,16 @@ export const POST: APIRoute = async ({ request, params }) => {
         throw new ShippingError('shipping_destination_required',422);
       }
       const choice=lookups.get(user.id+'/'+input.destination);
-      if (!uuid(input.addressId) || !choice || choice.expiresAt<=clock()) throw new ShippingError('shipping_destination_required',422);
+      if (!uuid(input.addressId) || (!hostedDemo && (!choice || choice.expiresAt<=clock()))) {
+        throw new ShippingError('shipping_destination_required',422);
+      }
       const {data: saved,error: readError}=await db.from('user_addresses').select('postal_code,full_address,updated_at')
         .eq('id',input.addressId).eq('user_id',user.id).maybeSingle();
-      if (readError || !saved || !choice.postalCode || addressPostalCode(saved)!==choice.postalCode) {
+      const postalCode = saved && addressPostalCode(saved);
+      const matches = postalCode && (hostedDemo
+        ? (await provider(demo).search(postalCode,20)).some(entry => entry.id === input.destination && entry.postalCode === postalCode)
+        : choice?.postalCode === postalCode);
+      if (readError || !saved || !matches) {
         throw new ShippingError('shipping_destination_mismatch',422);
       }
       const {data,error}=await db.from('user_addresses')
@@ -238,7 +243,8 @@ export const POST: APIRoute = async ({ request, params }) => {
       if (params.action !== 'rates') throw new ShippingError('shipping_destination_required',422);
       const postalCode = addressPostalCode(address);
       if (!postalCode) throw new ShippingError('shipping_postal_required',422);
-      const destinations = await share('postal:'+postalCode,()=>provider(demo).search(postalCode,20));
+      const searchPostalCode = () => provider(demo).search(postalCode,20);
+      const destinations = await (hostedDemo ? searchPostalCode() : share('postal:'+postalCode,searchPostalCode));
       const match = matchShippingDestination(destinations,postalCode,address.full_address);
       if (!match.destination) {
         if (!match.choices.length) throw new ShippingError('shipping_postal_not_found',422);
@@ -273,7 +279,8 @@ export const POST: APIRoute = async ({ request, params }) => {
     const binding={owner:user.id,environment:demo ? 'demo' : staging ? 'staging' : 'local',origin:originId,destination,weight,fingerprint,
       addressId:input.addressId,addressRevision:address.updated_at,cod:false};
     if (params.action==='rates') {
-      const rates=await share('rate:'+JSON.stringify([originId,destination,weight]),()=>provider(demo).rates({origin:originId,destination,weight}));
+      const loadRates = () => provider(demo).rates({origin:originId,destination,weight});
+      const rates = await (hostedDemo ? loadRates() : share('rate:'+JSON.stringify([originId,destination,weight]),loadRates));
       const expiresAt=clock()+5*60_000;
       return json({ subtotal,weight,rates:rates.map(rate=>{
         const reference=randomUUID();
