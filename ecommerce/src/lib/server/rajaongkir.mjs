@@ -54,6 +54,12 @@ export function createShippingClient({ apiKey, fetcher = fetch, timeoutMs = 5000
       } catch (error) {
         if (error instanceof ShippingError) throw error;
         if (attempt === 0) continue;
+        const message = typeof error?.message === 'string' ? error.message : '';
+        console.warn('ballqish.shipping.transport', {
+          operation: path.startsWith('destination/') ? 'destination' : 'rates',
+          kind: error?.name,
+          reason: message.replace(/https?:\/\/\S+/gi, '[url]').slice(0, 180),
+        });
         throw new ShippingError(error?.name === 'TimeoutError' ? 'shipping_timeout' : 'shipping_network', 503);
       }
       if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt === 0) continue;

@@ -641,6 +641,9 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           if (result?.error==='shipping_destination_required') throw Error('Wilayah alamat belum terverifikasi. Hitung ulang ongkir.');
           if (result?.error==='shipping_destination_mismatch') throw Error('Kode pos wilayah tidak cocok dengan alamat tersimpan. Periksa kode posnya.');
           if (result?.error==='shipping_access_denied') throw Error('Cek ongkir belum tersedia. Periksa sesi masuk atau pengaturan akses RajaOngkir.');
+          if (['shipping_network', 'shipping_timeout', 'shipping_provider_error'].includes(result?.error)) {
+            throw Error('Koneksi ke layanan tarif J&T sedang bermasalah. Coba hitung ulang ongkir.');
+          }
           if (action.includes('sandbox')) throw Error('Midtrans Sandbox belum dapat memverifikasi pembayaran. Coba kembali.');
           throw Error('Ongkir atau pesanan belum dapat diproses. Periksa alamat dan ketersediaan stok.');
         }
