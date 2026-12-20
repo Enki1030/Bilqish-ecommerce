@@ -1,4 +1,5 @@
 ---
+import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
 ---
 
 <!-- Leaflet Map CSS -->
@@ -156,7 +157,7 @@
           </div>
           <div>
             <label for="addr-phone" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">No. WhatsApp *</label>
-            <input type="tel" id="addr-phone" required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="08123456789" />
+            <input type="tel" id="addr-phone" inputmode="numeric" autocomplete="tel-national" pattern={whatsappNumberPattern} required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="08123456789" />
           </div>
         </div>
 
@@ -205,6 +206,7 @@
 <script>
   import { supabase } from '../lib/supabase';
   import { escapeHtml } from '../lib/sanitize';
+  import { isWhatsAppNumber, whatsappNumberMessage } from '../lib/whatsapp.mjs';
 
   let map: any = null;
   let marker: any = null;
@@ -225,6 +227,9 @@
   const searchResults = document.getElementById('map-search-results');
   const clearSearchBtn = document.getElementById('btn-clear-search');
   const postalInput = document.getElementById('addr-postal') as HTMLInputElement;
+  const phoneInput = document.getElementById('addr-phone') as HTMLInputElement;
+  phoneInput.addEventListener('input', () => phoneInput.setCustomValidity(''));
+  phoneInput.addEventListener('invalid', () => phoneInput.setCustomValidity(whatsappNumberMessage));
   type CheckoutAddressForm = { action: 'add'; firstAddress: boolean } | { action: 'edit'; address: any };
   let checkoutForm: CheckoutAddressForm | undefined;
 
@@ -290,6 +295,7 @@
   }
 
   function showForm(editItem: any = null) {
+    phoneInput.setCustomValidity('');
     listView?.classList.add('hidden');
     formView?.classList.remove('hidden');
     document.getElementById('address-form-title')!.textContent = editItem ? 'Edit alamat' : 'Tambah alamat';
@@ -299,7 +305,7 @@
       (document.getElementById('addr-id') as HTMLInputElement).value = editItem.id;
       (document.getElementById('addr-label') as HTMLInputElement).value = editItem.label_name || 'Rumah';
       (document.getElementById('addr-recipient') as HTMLInputElement).value = editItem.recipient_name;
-      (document.getElementById('addr-phone') as HTMLInputElement).value = editItem.recipient_phone;
+      phoneInput.value = editItem.recipient_phone;
       (document.getElementById('addr-full') as HTMLTextAreaElement).value = editItem.full_address;
       (document.getElementById('addr-city') as HTMLInputElement).value = editItem.city || '';
       (document.getElementById('addr-province') as HTMLInputElement).value = editItem.province || '';
@@ -771,7 +777,12 @@
     const id = (document.getElementById('addr-id') as HTMLInputElement).value;
     const label_name = (document.getElementById('addr-label') as HTMLInputElement).value || 'Rumah';
     const recipient_name = (document.getElementById('addr-recipient') as HTMLInputElement).value;
-    const recipient_phone = (document.getElementById('addr-phone') as HTMLInputElement).value;
+    const recipient_phone = phoneInput.value;
+    if (!isWhatsAppNumber(recipient_phone)) {
+      phoneInput.setCustomValidity(whatsappNumberMessage);
+      phoneInput.reportValidity();
+      return;
+    }
     const full_address = (document.getElementById('addr-full') as HTMLTextAreaElement).value;
     const city = (document.getElementById('addr-city') as HTMLInputElement).value;
     const province = (document.getElementById('addr-province') as HTMLInputElement).value;

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { articleImageUrl, sanitizeArticleHtml, storefrontOrigin, storefrontPath } from '../src/lib/sanitizeArticle.ts';
 import { readBoundedBody } from '../src/lib/server/request-body.mjs';
+import { isWhatsAppNumber } from '../src/lib/whatsapp.mjs';
 
 test('editorial formatting and legitimate links survive sanitization', () => {
   const html = sanitizeArticleHtml('<p id="layout" class="note"><strong>Panduan</strong> <a target="_blank" href="https://example.org/guide">Baca</a></p>');
@@ -34,4 +35,10 @@ test('request limit counts encoded bytes and cancels an oversized stream', async
   const request = new Request('https://example.org/', { method: 'POST', body: stream, duplex: 'half' });
   assert.equal(await readBoundedBody(request, 4), null);
   assert.equal(canceled, true);
+});
+test('checkout WhatsApp numbers require 08 followed by 9 or 10 digits', () => {
+  for (const valid of ['08123456789', '081234567890']) assert.equal(isWhatsAppNumber(valid), true);
+  for (const invalid of ['0812345678', '0812345678901', '62123456789', '+628123456789', '08 123456789', '08123456789\n']) {
+    assert.equal(isWhatsAppNumber(invalid), false);
+  }
 });

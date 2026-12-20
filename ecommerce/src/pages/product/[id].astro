@@ -314,7 +314,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
                 </button>
               </div>
 
-              <p id="quantity-note" class="text-[12px] text-ink/50 min-w-0 flex-1 leading-relaxed">
+              <p id="quantity-note" class="text-[12px] text-ink font-bold min-w-0 flex-1 leading-relaxed">
                 Sisa stok: <span id="live-stock-count">{effectiveStock}</span> pasang
               </p>
             </div>
@@ -626,56 +626,8 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
           window.showToast(`Berhasil menambahkan ${itemToAdd.quantity} pasang ke keranjang!`, 'success');
         }
 
-        // Trigger custom event so Header can update cart count
+        void window.__syncProductCart?.();
         window.dispatchEvent(new Event('cartUpdated'));
-      }
-
-      // ---------- Wishlist (tombol kotak di panel aksi) ----------
-      // Memakai key localStorage yang sama dengan kartu produk di homepage,
-      // sehingga statusnya konsisten di kedua halaman.
-      const favBtnEl = document.querySelector('.favorite-btn');
-      if (favBtnEl) {
-        const pid = favBtnEl.getAttribute('data-product-id');
-        const pname = favBtnEl.getAttribute('data-product-name');
-        const pprice = favBtnEl.getAttribute('data-product-price');
-        const pimage = favBtnEl.getAttribute('data-product-image');
-
-        const readFavs = () => {
-          try {
-            const f = localStorage.getItem('ballqish_favs');
-            return f ? JSON.parse(f) : [];
-          } catch (e) { return []; }
-        };
-
-        const paintWishlist = () => {
-          const on = readFavs().some(f => f.id === pid);
-          const icon = favBtnEl.querySelector('.heart-icon');
-          if (!icon) return;
-          if (on) {
-            icon.classList.add('text-red-500', 'fill-red-500');
-            icon.classList.remove('text-gray-300', 'fill-current');
-          } else {
-            icon.classList.remove('text-red-500', 'fill-red-500');
-            icon.classList.add('text-gray-300', 'fill-current');
-          }
-        };
-
-        favBtnEl.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          const favs = readFavs();
-          const idx = favs.findIndex(f => f.id === pid);
-          if (idx > -1) favs.splice(idx, 1);
-          else favs.push({ id: pid, name: pname, price: parseInt(pprice || '0'), image: pimage });
-
-          localStorage.setItem('ballqish_favs', JSON.stringify(favs));
-          paintWishlist();
-          window.dispatchEvent(new Event('favoritesUpdated'));
-          if (window.showToast) {
-            window.showToast(idx > -1 ? 'Dihapus dari favorit' : 'Disimpan ke favorit', 'success');
-          }
-        });
-
-        paintWishlist();
       }
 
       btnAddToCart?.addEventListener('click', () => handleAddToCart(false));
@@ -719,22 +671,10 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
   </script>
 
   <script>
-    import { checkoutUrl, mergeRemoteCartIntoLocal, syncLocalCart, type CartItem } from '../../lib/cart';
+    import { checkoutUrl, syncLocalCart, type CartItem } from '../../lib/cart';
 
     (window as any).__directCheckoutUrl = (item: CartItem) => checkoutUrl({ source: 'direct', item });
 
-    // Hybrid cart: tarik cart Supabase untuk user login, lalu simpan setiap
-    // perubahan lokal (add-to-cart) kembali ke database.
-    // Promise ini ditunggu oleh handler add-to-cart agar kuantitas remote
-    // tidak tertimpa jika user menekan tombol sangat cepat setelah page load.
-    (window as any).__cartMergeReady = mergeRemoteCartIntoLocal()
-      .then((result) => {
-        if (result) window.dispatchEvent(new Event('cartUpdated'));
-      })
-      .catch(() => {});
-
-    window.addEventListener('cartUpdated', () => {
-      void syncLocalCart().catch(() => {});
-    });
+    (window as any).__syncProductCart = () => syncLocalCart().catch(() => {});
   </script>
 </Layout>

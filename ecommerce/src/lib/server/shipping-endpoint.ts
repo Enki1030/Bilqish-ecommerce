@@ -8,6 +8,7 @@ import { applyMidtransNotification, reconcileSandboxPayment } from './midtrans-w
 import { readBoundedBody } from './request-body.mjs';
 import { demoProjectOrigin, getDemoCheckout } from './demo-checkout.mjs';
 import { readCheckoutRuntimeEnv } from './checkout-runtime-env.mjs';
+import { isWhatsAppNumber } from '../whatsapp.mjs';
 
 export const prerender = false;
 
@@ -290,6 +291,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
 
     if (!uuid(input.requestId) || typeof input.service!=='string') throw new ShippingError('shipping_bad_request',400);
+    if (!isWhatsAppNumber(address.recipient_phone)) throw new ShippingError('checkout_invalid_phone',422);
     const quote=signer.verify(input.quote,{...binding,service:input.service});
     const {data:orderId,error}=await db.rpc('create_reserved_order',{
       buyer:user.id,request_id:input.requestId,fingerprint:createHash('sha256')

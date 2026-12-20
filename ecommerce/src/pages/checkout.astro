@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import AddressModal from '../components/AddressModal.astro';
 import { demoProjectOrigin, getDemoCheckout } from '../lib/server/demo-checkout.mjs';
 import { readCheckoutRuntimeEnv } from '../lib/server/checkout-runtime-env.mjs';
+import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
 const staging = import.meta.env.MODE === 'staging';
 const backendOrigin = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 const productionProject = backendOrigin === demoProjectOrigin;
@@ -92,6 +93,9 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                 <input
                   type="tel"
                   id="cust-phone"
+                  inputmode="numeric"
+                  autocomplete="tel-national"
+                  pattern={whatsappNumberPattern}
                   class="w-full border border-line bg-white px-4 py-3.5 text-[14px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink transition-colors"
                   placeholder="081234567890"
                 />
@@ -265,6 +269,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
 
   <script>
     import { supabase } from '../lib/supabase';
+    import { isWhatsAppNumber, whatsappNumberMessage } from '../lib/whatsapp.mjs';
     import { clearCheckoutSelection, mergeRemoteCartIntoLocal, readCheckoutSelection, readLocalCart,
       removePurchasedCartItems, splitUnavailableProducts, variantKey } from '../lib/cart';
 
@@ -322,6 +327,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
 
       const custNameInput = document.getElementById('cust-name') as HTMLInputElement;
       const custPhoneInput = document.getElementById('cust-phone') as HTMLInputElement;
+      custPhoneInput?.addEventListener('input', () => custPhoneInput.setCustomValidity(''));
       const custAddressInput = document.getElementById('cust-address') as HTMLInputElement;
 
       if (custNameInput && session.user.user_metadata?.full_name && !custNameInput.value) {
@@ -470,8 +476,9 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
         if (custNameInput && recipient && (!custNameInput.value || custNameInput.value === session.user.user_metadata?.full_name)) {
           custNameInput.value = recipient;
         }
-        if (custPhoneInput && phone && !custPhoneInput.value) {
+        if (custPhoneInput && phone && (!custPhoneInput.value || (addressChanged && !isWhatsAppNumber(custPhoneInput.value)))) {
           custPhoneInput.value = phone;
+          custPhoneInput.setCustomValidity('');
         }
         if (custAddressInput) custAddressInput.value = fullTxt || addr.full_address || '';
 
@@ -640,6 +647,9 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           }
           if (result?.error==='shipping_destination_required') throw Error('Wilayah alamat belum terverifikasi. Hitung ulang ongkir.');
           if (result?.error==='shipping_destination_mismatch') throw Error('Kode pos wilayah tidak cocok dengan alamat tersimpan. Periksa kode posnya.');
+          if (result?.error==='checkout_invalid_phone') {
+            throw Object.assign(Error(whatsappNumberMessage + ' Perbarui nomor pada alamat pengiriman.'), { code: result.error });
+          }
           if (result?.error==='shipping_access_denied') throw Error('Cek ongkir belum tersedia. Periksa sesi masuk atau pengaturan akses RajaOngkir.');
           if (['shipping_network', 'shipping_timeout', 'shipping_provider_error'].includes(result?.error)) {
             throw Error('Koneksi ke layanan tarif J&T sedang bermasalah. Coba hitung ulang ongkir.');
@@ -748,6 +758,15 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
         void refreshShipping();
       }
       btnPayNow?.addEventListener('click', async () => {
+        if (!isWhatsAppNumber(custPhoneInput?.value)) {
+          custPhoneInput?.setCustomValidity(whatsappNumberMessage);
+          custPhoneInput?.reportValidity();
+          window.showToast?.(whatsappNumberMessage, 'error');
+          if (useLocalShipping && currentSelectedAddressId) {
+            document.getElementById('local-jnt-edit')?.classList.remove('hidden');
+          }
+          return;
+        }
         if (useLocalShipping) {
           if (!localRate || localRate.expiresAt<=Date.now() || addressSnapshot!==currentSelectedAddressId) {
             if (localRate && localRate.expiresAt<=Date.now()) void refreshShipping(true);
@@ -818,7 +837,12 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                 btnPayNow.removeAttribute('disabled');
               });
             }
-          }catch(error){reportLocal((error as Error).message);}
+          }catch(error){
+            reportLocal((error as Error).message);
+            if ((error as { code?: string }).code === 'checkout_invalid_phone') {
+              document.getElementById('local-jnt-edit')?.classList.remove('hidden');
+            }
+          }
           finally{if (!snapOpened) btnPayNow.removeAttribute('disabled');}
           return;
         }
