@@ -22,9 +22,10 @@ export function createMidtransSandbox({ serverKey, signatureSecret, notification
   async function request(url, init={}) {
     let response;
     try {
-      response=await fetcher(url,{...init,redirect:'error',signal:AbortSignal.timeout(8000),
+      response=await fetcher(url,{...init,redirect:'manual',signal:AbortSignal.timeout(8000),
         headers:{Accept:'application/json',Authorization:auth,...init.headers}});
     } catch { throw new PaymentError('payment_status_unknown'); }
+    if (response.status>=300 && response.status<400) throw new PaymentError('payment_status_unknown');
     if (response.status===404) throw new PaymentError('payment_not_found');
     if (!response.ok) throw new PaymentError(response.status>=500 ? 'payment_status_unknown' : 'payment_provider_rejected');
     try { return await response.json(); } catch { throw new PaymentError('payment_status_unknown'); }

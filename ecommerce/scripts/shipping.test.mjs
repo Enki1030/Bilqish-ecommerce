@@ -32,6 +32,7 @@ test('GET search and POST form J&T match the observed provider contract', async 
     [{provider:'rajaongkir',courier:'jnt',service:'EZ',description:'',cost:15000,estimatedDelivery:null}]);
   assert.equal(seen[0][0].pathname,'/api/v1/destination/domestic-destination');
   assert.equal(seen[0][1].headers.key,'fixture');
+  assert.equal(seen[0][1].redirect,'manual');
   assert.equal(seen[1][1].method,'POST');
   assert.deepEqual(Object.fromEntries(seen[1][1].body),{origin:'123',destination:'456',weight:'1000',courier:'jnt'});
 });
@@ -42,6 +43,7 @@ test('invalid JSON data, HTTP 200 with provider failure, and quota errors fail c
     [()=>Response.json({meta:{code:400,status:'error'},data:null}),'shipping_provider_rejected'],
     [()=>new Response('',{status:429}),'shipping_quota'],
     [()=>new Response('',{status:401}),'shipping_access_denied'],
+    [()=>Response.redirect('https://unexpected.example/'),'shipping_provider_error'],
     [()=>new Response('{',{headers:{'Content-Type':'application/json'}}),'shipping_invalid_response'],
   ]) {
     let calls=0;

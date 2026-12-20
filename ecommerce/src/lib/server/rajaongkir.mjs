@@ -49,7 +49,7 @@ export function createShippingClient({ apiKey, fetcher = fetch, timeoutMs = 5000
       try {
         response = await fetcher(new URL(path, base), {
           ...init, headers: { key: apiKey, ...init?.headers },
-          redirect: 'error', signal: AbortSignal.timeout(timeoutMs),
+          redirect: 'manual', signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {
         if (error instanceof ShippingError) throw error;
@@ -62,6 +62,7 @@ export function createShippingClient({ apiKey, fetcher = fetch, timeoutMs = 5000
         });
         throw new ShippingError(error?.name === 'TimeoutError' ? 'shipping_timeout' : 'shipping_network', 503);
       }
+      if (response.status >= 300 && response.status < 400) throw new ShippingError('shipping_provider_error', 503);
       if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt === 0) continue;
       if (response.status === 401 || response.status === 403) throw new ShippingError('shipping_access_denied', 503);
       if (response.status === 429) throw new ShippingError('shipping_quota', 503);

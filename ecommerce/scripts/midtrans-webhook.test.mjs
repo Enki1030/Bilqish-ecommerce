@@ -8,6 +8,17 @@ const serverKey = 'SB-Mid-server-test';
 const signatureSecret='synthetic-notification-secret';
 const orderId = 'ballqish-sb-11111111-1111-4111-8111-111111111111';
 
+test('Sandbox requests reject upstream redirects without forwarding credentials', async () => {
+  let requests = 0;
+  const provider = createMidtransSandbox({ serverKey, fetcher: async (_url, init) => {
+    requests++;
+    assert.equal(init.redirect, 'manual');
+    return Response.redirect('https://unexpected.example/');
+  }});
+  await assert.rejects(provider.status(orderId), { code: 'payment_status_unknown' });
+  assert.equal(requests, 1);
+});
+
 test('webhook sends only authoritative Sandbox status and amount to settlement RPC', async () => {
   let lookups = 0;
   const provider = createMidtransSandbox({serverKey,signatureSecret,fetcher:async (url,init) => {
