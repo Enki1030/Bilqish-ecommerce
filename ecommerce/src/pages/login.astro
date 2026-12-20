@@ -128,7 +128,9 @@ import Footer from '../components/Footer.astro';
   let authUnsubscribe: any;
   let mode: 'login' | 'register' = 'login';
 
-  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect');
+  const returnPathKey = 'ballqish.auth.returnPath';
+  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect') ??
+    sessionStorage.getItem(returnPathKey);
   let safeRedirect = '/';
   if (requestedRedirect?.startsWith('/')) {
     try {
@@ -139,11 +141,11 @@ import Footer from '../components/Footer.astro';
     } catch {}
   }
   const authReturnUrl = new URL('/login', window.location.origin);
-  authReturnUrl.searchParams.set('redirect', safeRedirect);
 
   // Listen for auth state changes and redirect to home on login
   authUnsubscribe = supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN') {
+      sessionStorage.removeItem(returnPathKey);
       window.location.href = safeRedirect;
     }
   });
@@ -216,6 +218,7 @@ import Footer from '../components/Footer.astro';
       showError(error.message);
       setLoading(btnLogin, false, 'Masuk');
     } else {
+      sessionStorage.removeItem(returnPathKey);
       window.location.href = safeRedirect;
     }
   }
@@ -227,6 +230,7 @@ import Footer from '../components/Footer.astro';
     }
 
     setLoading(btnRegister, true, 'Daftar Baru');
+    sessionStorage.setItem(returnPathKey, safeRedirect);
 
     const { error } = await supabase.auth.signUp({
       email: emailInput.value,
@@ -237,6 +241,7 @@ import Footer from '../components/Footer.astro';
     setLoading(btnRegister, false, 'Daftar Baru');
 
     if (error) {
+      sessionStorage.removeItem(returnPathKey);
       showError(error.message);
     } else {
       // Setelah pendaftaran, kembali ke mode masuk agar tidak bingung.
@@ -274,7 +279,8 @@ import Footer from '../components/Footer.astro';
 
   // --- LOGIN WITH GOOGLE ---
   btnGoogle.addEventListener('click', async () => {
-    const { data, error } = await supabase.auth.signInWithOAuth({
+    sessionStorage.setItem(returnPathKey, safeRedirect);
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: authReturnUrl.href,
@@ -282,6 +288,7 @@ import Footer from '../components/Footer.astro';
     });
 
     if (error) {
+      sessionStorage.removeItem(returnPathKey);
       showError(error.message);
     }
   });
