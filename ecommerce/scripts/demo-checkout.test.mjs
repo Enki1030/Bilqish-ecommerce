@@ -20,6 +20,13 @@ test('hosted demo is restricted to its configured origin and production catalog'
   assert.equal(getDemoCheckout(storefront, 'https://staging.example', env).enabled, false);
 });
 
+test('a copied storefront homepage URL works with a trailing slash', () => {
+  assert.equal(getDemoCheckout(storefront, demoProjectOrigin,
+    { ...env, BALLQISH_DEMO_HOSTED_ORIGIN: ` ${storefront.origin}/ ` }).enabled, true);
+  assert.equal(getDemoCheckout(storefront, demoProjectOrigin,
+    { ...env, BALLQISH_DEMO_HOSTED_ORIGIN: `${storefront.origin}/checkout` }).enabled, false);
+});
+
 test('opt-in hosted signups admit newly verified customers without an allowlist', () => {
   const signupEnv = { ...env, BALLQISH_DEMO_BUYERS: '', BALLQISH_DEMO_ALLOW_SIGNUPS: '1' };
   const access = getDemoCheckout(storefront, demoProjectOrigin, signupEnv);
