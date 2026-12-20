@@ -128,10 +128,21 @@ import Footer from '../components/Footer.astro';
   let authUnsubscribe: any;
   let mode: 'login' | 'register' = 'login';
 
+  const requestedRedirect = new URLSearchParams(window.location.search).get('redirect');
+  let safeRedirect = '/';
+  if (requestedRedirect?.startsWith('/')) {
+    try {
+      const target = new URL(requestedRedirect, window.location.origin);
+      if (target.origin === window.location.origin && !target.pathname.startsWith('//')) {
+        safeRedirect = target.pathname + target.search + target.hash;
+      }
+    } catch {}
+  }
+
   // Listen for auth state changes and redirect to home on login
   authUnsubscribe = supabase.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN') {
-      window.location.href = '/';
+      window.location.href = safeRedirect;
     }
   });
 
@@ -203,8 +214,7 @@ import Footer from '../components/Footer.astro';
       showError(error.message);
       setLoading(btnLogin, false, 'Masuk');
     } else {
-      // Selalu redirect ke home setelah login berhasil
-      window.location.href = '/';
+      window.location.href = safeRedirect;
     }
   }
 
@@ -261,8 +271,6 @@ import Footer from '../components/Footer.astro';
 
   // --- LOGIN WITH GOOGLE ---
   btnGoogle.addEventListener('click', async () => {
-    const redirect = new URLSearchParams(window.location.search).get('redirect');
-    const safeRedirect = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/';
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {

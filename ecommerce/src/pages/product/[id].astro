@@ -2,8 +2,10 @@
 import Layout from '../../layouts/Layout.astro';
 import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
-import { supabase } from '../../lib/supabase';
+import { catalogFields, usesBallqishSchema, supabase } from '../../lib/supabase';
 import { products as defaultProducts } from '../../data/products';
+
+if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
 export async function getStaticPaths() {
   let productList: any[] = [];
@@ -22,7 +24,7 @@ export async function getStaticPaths() {
 
   // Fallback hanya kalau query gagal. Kalau database kosong, jangan
   // menghasilkan halaman produk lama dari data statis.
-  if (queryFailed && productList.length === 0) {
+  if (!usesBallqishSchema && queryFailed && productList.length === 0) {
     productList = defaultProducts.map(p => ({ id: p.id }));
   }
 
@@ -38,7 +40,7 @@ let productQueryFailed = false;
 try {
   const res = await supabase
     .from('products')
-    .select('*')
+    .select(usesBallqishSchema ? catalogFields : '*')
     .eq('id', id)
     .single();
   if (res.data) {
@@ -54,7 +56,7 @@ try {
 if (!product) {
   // Fallback statis hanya untuk kegagalan query, bukan untuk produk
   // yang memang sudah dihapus dari database.
-  const fb = productQueryFailed ? defaultProducts.find(p => p.id === id) : null;
+  const fb = !usesBallqishSchema && productQueryFailed ? defaultProducts.find(p => p.id === id) : null;
   if (fb) {
     product = {
       ...fb,
@@ -67,7 +69,12 @@ if (!product) {
 }
 
 // Convert sizes array from JSON string if needed, or if it's already an array
-const sizes = Array.isArray(product.sizes) ? product.sizes : JSON.parse(product.sizes || '[]');
+const stagingAvailability = usesBallqishSchema ? await supabase.rpc('get_catalog_availability', { product: product.id }) : null;
+const availabilityBySize: Record<string,number> = Object.fromEntries(
+  (stagingAvailability?.data ?? []).map(({ size, available }) => [size, Number(available)])
+);
+const sizes: string[] = usesBallqishSchema ? Object.keys(availabilityBySize)
+  : Array.isArray(product.sizes) ? product.sizes : JSON.parse(product.sizes || '[]');
 
 // Extract all gallery / promo mockup photos safely from column OR embedded tag
 let galleryList: string[] = [];
@@ -88,26 +95,14 @@ if (galleryList.length === 0 && product.description) {
   }
 }
 
-// Query total sold quantity from order_items for this product
-const { data: orderItemsData } = await supabase
-  .from('order_items')
-  .select('quantity')
-  .eq('product_id', product.id);
-
-const totalSold = (orderItemsData || []).reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
-
-// Extract initial stock from product column OR embedded description tag
-let initialStock = 50;
-if (product.stock !== undefined && product.stock !== null) {
-  initialStock = Number(product.stock);
-} else if (product.description) {
-  const stockMatch = product.description.match(/<!--STOCK:(\d+)-->/);
-  if (stockMatch && stockMatch[1]) {
-    initialStock = parseInt(stockMatch[1]);
-  }
+// products.stock sudah dikurangi oleh checkout. Produk lama memakai agregat publik.
+let effectiveStock = usesBallqishSchema ? Math.max(0, ...Object.values(availabilityBySize)) : Number(product.stock ?? 0);
+if (!usesBallqishSchema && product.stock == null) {
+  const { data: sales } = await supabase.from('product_sales_stats')
+    .select('total_sold').eq('product_id', product.id).maybeSingle();
+  const initialStock = Number(product.description?.match(/<!--STOCK:(\d{1,9})-->/)?.[1] ?? 50);
+  effectiveStock = Math.max(0, initialStock - Number(sales?.total_sold ?? 0));
 }
-
-const effectiveStock = Math.max(0, initialStock - totalSold);
 
 // Opsi insole/outsole diatur global oleh admin (gambar + nama).
 let soleOptions: any[] = [];
@@ -134,13 +129,14 @@ const configuredInsoleOptions = soleOptions.filter(
 );
 
 // Fallback agar produk lama / produk tanpa konfigurasi tetap bisa dibeli.
-const fallbackOutsoleOption = { id: 'default-outsole', name: 'Standar', image_url: product.image_url };
-const fallbackInsoleOption = { id: 'default-insole', name: 'Standar', image_url: product.image_url };
+const fallbackOutsoleOption = { id: null, name: 'Standar', image_url: product.image_url };
+const fallbackInsoleOption = { id: null, name: 'Standar', image_url: product.image_url };
 const outsoleOptions = configuredOutsoleOptions.length > 0 ? configuredOutsoleOptions : [fallbackOutsoleOption];
 const insoleOptions = configuredInsoleOptions.length > 0 ? configuredInsoleOptions : [fallbackInsoleOption];
 
 const allImages = [product.image_url, ...galleryList].filter(Boolean);
 const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK):[\s\S]*?-->/g, '').trim();
+const cartProduct = { id: product.id, name: product.name, price: product.price, image_url: product.image_url };
 
 ---
 
@@ -230,6 +226,7 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
                 <button
                   type="button"
                   data-size={size}
+                  disabled={usesBallqishSchema && availabilityBySize[size] === 0}
                   class="size-btn py-3 border border-gray-200 text-sm font-medium text-gray-700 hover:border-ink transition-all duration-200 focus:outline-none cursor-pointer"
                 >
                   {size}
@@ -263,7 +260,7 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {outsoleOptions.map((option, index) => (
                 <label key={option.id} class="cursor-pointer">
-                  <input type="radio" name="outsole" value={option.name} class="peer sr-only" checked={index === 0} />
+                  <input type="radio" name="outsole" value={option.name} data-option-id={option.id} class="peer sr-only" checked={index === 0} />
                   <span class="flex items-center gap-3 border p-2 transition-colors duration-300 border-line hover:border-ink/50 peer-checked:border-ink">
                     <span class="w-14 h-14 bg-bone overflow-hidden shrink-0">
                       <img src={option.image_url} alt={option.name} class="w-full h-full object-cover opacity-85" />
@@ -284,7 +281,7 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {insoleOptions.map((option, index) => (
                     <label key={option.id} class="cursor-pointer">
-                      <input type="radio" name="insole" value={option.name} class="peer sr-only" checked={index === 0} />
+                      <input type="radio" name="insole" value={option.name} data-option-id={option.id} class="peer sr-only" checked={index === 0} />
                       <span class="flex items-center gap-3 border p-2 transition-colors duration-300 border-line hover:border-ink/50 peer-checked:border-ink">
                         <span class="w-14 h-14 bg-bone overflow-hidden shrink-0">
                           <img src={option.image_url} alt={option.name} class="w-full h-full object-cover opacity-85" />
@@ -353,14 +350,10 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
               <span class="text-[10px] uppercase tracking-[0.25em] text-ink/50">Estimasi Waktu Tiba</span>
               <span id="lead-time-mode-badge" class="text-[10px] font-medium uppercase tracking-[0.15em] text-ink bg-bone px-2 py-0.5">Stok Siap</span>
             </div>
-            <p class="mt-2 text-[15px] font-medium text-ink" id="estimated-arrival-date">Menghitung estimasi...</p>
+            <p class="mt-2 text-[15px] font-medium text-ink" id="estimated-arrival-date">Estimasi mengikuti layanan pengiriman</p>
             <p class="mt-1 text-[11px] text-ink/50 leading-relaxed" id="estimated-arrival-details">
-              Estimasi pengerjaan handmade & pengiriman standar.
+              Estimasi layanan J&T tersedia setelah tujuan dipilih.
             </p>
-          </div>
-
-          <div id="craftsman-material-notice" class="hidden mt-4 p-4 bg-amber-50 border border-amber-200">
-            <p id="craftsman-notice-text" class="text-[12px] text-amber-900 leading-relaxed"></p>
           </div>
 
         </div>
@@ -406,12 +399,12 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
     }
   </style>
 
-  <script define:vars={{ product, initialStock, supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL, supabaseKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY }}>
+  <script define:vars={{ product: cartProduct, effectiveStock, availabilityBySize, usesBallqishSchema, supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL, supabaseKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY }}>
     document.addEventListener('DOMContentLoaded', () => {
       let selectedSize = null;
       let quantity = 1;
       let purchaseMode = 'satuan';
-      let currentMaxStock = initialStock;
+      let currentMaxStock = effectiveStock;
       // Minimum pembelian B2B: 10 pasang. Satuan tetap minimal 1.
       const B2B_MIN = 10;
       const B2B_STEP = 10;
@@ -433,120 +426,34 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
 
       // --- Real-time Live Stock Sync from Supabase ---
       async function syncLiveStock() {
+        if (usesBallqishSchema) return;
         if (!supabaseUrl || !supabaseKey) return;
         try {
-          const res = await fetch(`${supabaseUrl}/rest/v1/order_items?product_id=eq.${product.id}&select=quantity`, {
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${supabaseKey}`
-            }
-          });
-          if (res.ok) {
-            const items = await res.json();
-            const sold = items.reduce((acc, i) => acc + (Number(i.quantity) || 1), 0);
-            currentMaxStock = Math.max(0, initialStock - sold);
-
-            const stockEl = document.getElementById('live-stock-count');
-            if (stockEl) stockEl.textContent = currentMaxStock.toString();
-
-            if (qtyInput) qtyInput.setAttribute('max', currentMaxStock.toString());
+          const headers = { apikey: supabaseKey, Authorization: `Bearer ${supabaseKey}` };
+          const id = encodeURIComponent(product.id);
+          const res = await fetch(`${supabaseUrl}/rest/v1/products?id=eq.${id}&select=stock,description`, { headers });
+          if (!res.ok) return;
+          const [liveProduct] = await res.json();
+          if (!liveProduct) {
+            currentMaxStock = 0;
+          } else if (liveProduct.stock != null) {
+            currentMaxStock = Number(liveProduct.stock);
+          } else {
+            const salesRes = await fetch(`${supabaseUrl}/rest/v1/product_sales_stats?product_id=eq.${id}&select=total_sold`, { headers });
+            if (!salesRes.ok) return;
+            const [sales] = await salesRes.json();
+            const initialStock = Number(liveProduct.description?.match(/<!--STOCK:(\d{1,9})-->/)?.[1] ?? 50);
+            currentMaxStock = Math.max(0, initialStock - Number(sales?.total_sold ?? 0));
           }
+          const stockEl = document.getElementById('live-stock-count');
+          if (stockEl) stockEl.textContent = currentMaxStock.toString();
+          if (qtyInput) qtyInput.setAttribute('max', currentMaxStock.toString());
         } catch(e) {
           console.error('Failed to sync live stock:', e);
         }
       }
 
       syncLiveStock();
-
-      // --- 3-Stage Dynamic Lead Time Calculator (Privacy-Safe) ---
-      let rawMaterialsCache = null;
-
-      async function updateDynamicLeadTime() {
-        if (!supabaseUrl || !supabaseKey) return;
-
-        try {
-          if (!rawMaterialsCache) {
-            const res = await fetch(`${supabaseUrl}/rest/v1/raw_materials?select=*`, {
-              headers: {
-                'apikey': supabaseKey,
-                'Authorization': `Bearer ${supabaseKey}`
-              }
-            });
-            if (res.ok) {
-              rawMaterialsCache = await res.json();
-            }
-          }
-
-          const mats = rawMaterialsCache || [];
-          const selectedSolRadio = document.querySelector('input[name="outsole"]:checked');
-          const solModel = selectedSolRadio ? selectedSolRadio.value : 'Model 1';
-
-          const nameUpper = (product.name || '').toUpperCase();
-          const isLaced = nameUpper.includes(' T') || nameUpper.endsWith('T') || nameUpper.includes('BERTALI') || nameUpper.includes('TALI');
-          const isNonLaced = nameUpper.includes(' G') || nameUpper.endsWith('G') || nameUpper.includes('NON-TALI') || nameUpper.includes('SLIP');
-          const upperSubType = isLaced ? 'Bertali' : 'Non-Tali';
-
-          let upperDelay = 0;
-          let solDelay = 0;
-
-          // Check Upper Material Combined Stock across all vendors
-          const matchingUppers = mats
-            .filter(m => m.sub_type === upperSubType || (m.name || '').includes(upperSubType))
-            .sort((a, b) => (Number(b.stock_quantity) || 0) - (Number(a.stock_quantity) || 0));
-          const totalUpperStock = matchingUppers.reduce((acc, m) => acc + (Number(m.stock_quantity) || 0), 0);
-          if (quantity > totalUpperStock) {
-            const primaryUpper = matchingUppers[0];
-            upperDelay = Number(primaryUpper?.delay_days || 2);
-          }
-
-          // Check Sol Material Combined Stock across all vendors
-          const matchingSols = mats
-            .filter(m => m.sub_type === solModel || (m.name || '').includes(solModel))
-            .sort((a, b) => (Number(b.stock_quantity) || 0) - (Number(a.stock_quantity) || 0));
-          const totalSolStock = matchingSols.reduce((acc, m) => acc + (Number(m.stock_quantity) || 0), 0);
-          if (quantity > totalSolStock) {
-            const primarySol = matchingSols[0];
-            solDelay = Number(primarySol?.delay_days || 2);
-          }
-
-          // 3-Stage Formula: Procurement + 2 Days Production + 3 Days Default Shipping
-          const procurementDelay = Math.max(upperDelay, solDelay);
-          const productionDays = 2;
-          const shippingDays = 3;
-          const totalDaysMin = procurementDelay + productionDays + shippingDays;
-          const totalDaysMax = totalDaysMin + 2;
-
-          const nowMin = new Date();
-          nowMin.setDate(nowMin.getDate() + totalDaysMin);
-          const nowMax = new Date();
-          nowMax.setDate(nowMax.getDate() + totalDaysMax);
-
-          const minStr = nowMin.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-          const maxStr = nowMax.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-
-          const arrivalEl = document.getElementById('estimated-arrival-date');
-          if (arrivalEl) arrivalEl.textContent = `${minStr} - ${maxStr} ${nowMin.getFullYear()}`;
-
-          const badgeEl = document.getElementById('lead-time-mode-badge');
-          if (badgeEl) {
-            if (procurementDelay > 0) {
-              badgeEl.textContent = 'Pesanan Pengrajin';
-              badgeEl.className = 'text-[10px] font-medium uppercase tracking-[0.15em] text-oxblood bg-oxblood/10 px-2 py-0.5';
-            } else {
-              badgeEl.textContent = 'Stok Siap';
-              badgeEl.className = 'text-[10px] font-medium uppercase tracking-[0.15em] text-ink bg-bone px-2 py-0.5';
-            }
-          }
-        } catch(e) {
-          console.error('Lead time update error:', e);
-        }
-      }
-
-      updateDynamicLeadTime();
-
-      outsoleRadios.forEach(radio => {
-        radio.addEventListener('change', updateDynamicLeadTime);
-      });
 
       function updatePurchaseMode(nextMode) {
         purchaseMode = nextMode;
@@ -581,7 +488,6 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
           btnMinus.style.cursor = isB2b ? 'not-allowed' : 'pointer';
         }
 
-        updateDynamicLeadTime();
       }
 
       purchaseModeBtns.forEach(button => {
@@ -595,6 +501,10 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
         btn.addEventListener('click', (e) => {
           const target = e.currentTarget;
           selectedSize = target.dataset.size;
+          if (usesBallqishSchema) {
+            currentMaxStock = availabilityBySize[selectedSize] ?? 0;
+            updatePurchaseMode(purchaseMode);
+          }
           
           // Reset styles
           sizeBtns.forEach(b => {
@@ -617,7 +527,6 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
         if (quantity > 1) {
           quantity -= 1;
           if (qtyInput) qtyInput.value = quantity.toString();
-          updateDynamicLeadTime();
         }
       });
 
@@ -626,7 +535,6 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
         if (quantity + increment <= currentMaxStock) {
           quantity += increment;
           if (qtyInput) qtyInput.value = quantity.toString();
-          updateDynamicLeadTime();
         } else {
           if (window.showToast) window.showToast(purchaseMode === 'b2b' ? `Stok tidak cukup untuk menambah ${B2B_STEP} pasang` : 'Maksimal stok tercapai', 'error');
         }
@@ -651,14 +559,22 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
           return;
         }
 
-        let selectedOutsole = 'Model 1';
+        let selectedOutsole = usesBallqishSchema ? null : 'Model 1';
+        let outsoleId = null;
         outsoleRadios.forEach(radio => {
-          if (radio.checked) selectedOutsole = radio.value;
+          if (radio.checked) {
+            selectedOutsole = radio.value;
+            outsoleId = radio.dataset.optionId ?? null;
+          }
         });
 
         let selectedInsole = null;
+        let insoleId = null;
         insoleRadios.forEach(radio => {
-          if (radio.checked) selectedInsole = radio.value;
+          if (radio.checked) {
+            selectedInsole = radio.value;
+            insoleId = radio.dataset.optionId ?? null;
+          }
         });
 
         // Load existing cart
@@ -678,11 +594,26 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
           stitching: null,
           outsole: selectedOutsole,
           insole: purchaseMode === 'b2b' ? selectedInsole : null,
+          ...(usesBallqishSchema && {outsoleId,insoleId:purchaseMode === 'b2b' ? insoleId : null}),
           quantity: quantity
         };
 
         const existingItemIndex = cart.findIndex(item => item.id === itemToAdd.id && item.mode === itemToAdd.mode && item.size === itemToAdd.size && item.outsole === itemToAdd.outsole && item.insole === itemToAdd.insole);
         
+        const alreadyInCart = existingItemIndex > -1 ? cart[existingItemIndex].quantity : 0;
+        if (usesBallqishSchema && (quantity < (purchaseMode === 'b2b' ? B2B_MIN : 1)
+            || quantity + (buyNow ? 0 : alreadyInCart) > currentMaxStock)) {
+          window.showToast?.('Stok ukuran ini tidak mencukupi.', 'error');
+          return;
+        }
+        if (buyNow) {
+          try {
+            window.location.href = window.__directCheckoutUrl(itemToAdd);
+          } catch {
+            window.showToast?.('Pilihan checkout belum dapat disimpan. Coba kembali.', 'error');
+          }
+          return;
+        }
         if (existingItemIndex > -1) {
           cart[existingItemIndex].quantity += itemToAdd.quantity;
         } else {
@@ -697,11 +628,6 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
 
         // Trigger custom event so Header can update cart count
         window.dispatchEvent(new Event('cartUpdated'));
-
-        if (buyNow) {
-          // Direct redirect to checkout without intermediate modal
-          window.location.href = '/checkout';
-        }
       }
 
       // ---------- Wishlist (tombol kotak di panel aksi) ----------
@@ -789,42 +715,13 @@ const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK
 
       bindThumbnails();
 
-      // Check Raw Material Supplier PO Status
-      async function checkMaterialStatus() {
-        if (!supabaseUrl || !supabaseKey) return;
-        try {
-          const res = await fetch(`${supabaseUrl}/rest/v1/raw_materials?select=*`, {
-            headers: {
-              'apikey': supabaseKey,
-              'Authorization': `Bearer ${supabaseKey}`
-            }
-          });
-          if (res.ok) {
-            const rawMats = await res.json();
-            if (rawMats && rawMats.length > 0) {
-              const limitedOrOut = rawMats.find(m => m.status === 'Terbatas' || m.status === 'Habis');
-              if (limitedOrOut) {
-                const noticeBox = document.getElementById('craftsman-material-notice');
-                const noticeText = document.getElementById('craftsman-notice-text');
-                if (noticeBox && noticeText) {
-                  const delay = limitedOrOut.delay_days || 2;
-                  noticeText.textContent = `Info Pasokan: ${limitedOrOut.name} berstatus ${limitedOrOut.status}. Estimasi tambahan waktu produksi +${delay} hari (PO).`;
-                  noticeBox.classList.remove('hidden');
-                }
-              }
-            }
-          }
-        } catch (e) {
-          // Silent fallback
-        }
-      }
-
-      checkMaterialStatus();
     });
   </script>
 
   <script>
-    import { mergeRemoteCartIntoLocal, syncLocalCart } from '../../lib/cart';
+    import { checkoutUrl, mergeRemoteCartIntoLocal, syncLocalCart, type CartItem } from '../../lib/cart';
+
+    (window as any).__directCheckoutUrl = (item: CartItem) => checkoutUrl({ source: 'direct', item });
 
     // Hybrid cart: tarik cart Supabase untuk user login, lalu simpan setiap
     // perubahan lokal (add-to-cart) kembali ke database.

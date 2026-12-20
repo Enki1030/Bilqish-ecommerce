@@ -28,7 +28,7 @@ Dokumentasi ini mencakup:
 
 Storefront menampilkan katalog, detail produk, blog, cart, wishlist, alamat pengiriman, checkout, dan riwayat pesanan. Admin mengelola produk, stok, pesanan, artikel, dan ringkasan penjualan.
 
-Checkout belum terhubung ke payment gateway. Pesanan dibuat melalui Remote Procedure Call (RPC) `create_order_secure`, lalu admin memproses status pesanan secara manual.
+Ballqish-staging mendukung uji checkout QRIS melalui Midtrans Sandbox. Checkout pada Ballqish-project dinonaktifkan selama keputusan pembayaran produksi masih terbuka.
 
 ## Fitur utama
 
@@ -117,7 +117,7 @@ Cloudflare Pages hanya menyajikan file HTML, CSS, dan JavaScript. Backend berjal
 
 Tidak ada Nginx karena tidak ada server aplikasi sendiri. Cloudflare menangani HTTPS, content delivery network (CDN), dan cache untuk file statis.
 
-Storefront memakai `output: 'static'`. Halaman beranda, detail produk, dan artikel dibuat saat build dengan data dari Supabase. Setelah menambah produk atau artikel, jalankan build ulang agar halaman baru tersedia. Data transaksi tetap live karena dipanggil browser langsung ke Supabase.
+Storefront lokal membaca katalog dan artikel saat halaman diminta. Build statis untuk Cloudflare Pages membuat halaman dari data saat build. Gunakan mode server atau Cloudflare Workers jika perubahan katalog harus terlihat tanpa build ulang.
 
 ## Menjalankan di lokal
 
@@ -200,18 +200,7 @@ Gunakan perintah berikut dari folder aplikasi yang sesuai:
 5. Daftarkan email admin di tabel `admin_emails`.
 6. Login ulang ke admin dashboard setelah migrasi.
 
-File migrasi yang dipakai:
-
-| File | Fungsi |
-|---|---|
-| `admin-products-setup.sql` | Tabel admin, kolom produk, opsi sol, dan policy dasar |
-| `security-critical-fix.sql` | Perbaikan RLS untuk pesanan, alamat, artikel, dan data pengrajin |
-| `admin-data-phase1.sql` | Field HPP, stok, berat, status, SEO, pembayaran, dan pengiriman |
-| `security-phase1.sql` | RPC `create_order_secure` dan view agregat penjualan |
-| `admin-stock-backfill.sql` | Backfill stok setelah kode stok baru aktif |
-| `fix-delete-product-fk.sql` | Perbaikan foreign key agar riwayat pesanan tetap ada saat produk dihapus |
-
-Jalankan migrasi secara berurutan dan backup database sebelum mengubah schema. `admin-stock-backfill.sql` hanya boleh dijalankan setelah kode admin dan halaman produk memakai `products.stock` sebagai stok terkini.
+Migrasi aktif berada di [supabase/migrations](supabase/migrations). Folder [supabase/functions](supabase/functions) menyimpan fungsi Edge untuk media artikel dan webhook Midtrans Sandbox. Untuk proyek baru, jalankan migrasi pada database kosong sesuai urutan versinya. Untuk proyek yang sudah berjalan, periksa histori migrasi dan uji perubahan di staging sebelum menerapkannya. Arsip SQL lokal tidak diperlukan untuk build aplikasi.
 
 Jangan menonaktifkan RLS. Semua akses data dari browser harus dibatasi oleh policy dan fungsi database.
 
@@ -242,7 +231,34 @@ Tidak ada backend yang perlu di-deploy ke Cloudflare. Backend sudah berjalan di 
 
 Untuk admin yang memakai React Router, pastikan Cloudflare Pages mengarahkan semua rute SPA ke `index.html`. Tanpa fallback tersebut, refresh di rute seperti `/orders` bisa menghasilkan 404.
 
-Halaman produk dan artikel storefront dibuat saat build. Setelah menambah produk atau artikel baru, jalankan deployment ulang. Jika memakai custom domain dan perubahan belum terlihat, tunggu proses deploy selesai lalu bersihkan cache Cloudflare.
+Build statis untuk Cloudflare Pages mengambil snapshot produk dan artikel. Untuk membaca katalog dan detail produk saat halaman dibuka, jalankan mode server dari folder `ecommerce`:
+
+```powershell
+npm run build:live
+$env:HOST = '127.0.0.1'
+$env:PORT = '4321'
+npm run serve:live
+```
+
+Buka `http://127.0.0.1:4321/`. Untuk hasil `build:live`, `serve:live` menjalankan entry point SSR yang dihasilkan adapter Node. `astro preview` di proyek ini ditujukan untuk mengecek hasil build statis.
+
+Di mode server, perubahan katalog terlihat pada kunjungan atau reload halaman berikutnya. Build dilakukan ketika kode atau konfigurasi berubah. Admin tetap mengambil data langsung dari Supabase. Untuk hosting Cloudflare dengan perilaku yang sama, storefront perlu dijalankan di **Cloudflare Workers** dengan adapter Astro. Build dengan `BALLQISH_STOREFRONT_RUNTIME=cloudflare` dan `npm run build`. Adapter menghasilkan konfigurasi di `dist/server/wrangler.json` dari pengaturan proyek. Uji domain preview sebelum mengalihkan domain toko.
+
+Checkout QRIS berjalan dari localhost dengan Ballqish-staging. Astro membuka toko di `http://localhost:4216`, sementara webhook Sandbox masuk ke Edge Function staging yang dapat dijangkau Midtrans. Katalog biasa dapat tetap berjalan di port 4321. Jalankan ini dari folder `ecommerce` di Windows:
+
+```powershell
+npm run checkout:sandbox
+```
+
+Tunggu tab simulator Midtrans muncul, lalu klik konfirmasi pembayaran. Runner menyiapkan akun, produk, keranjang, dan tarif sintetis, kemudian menghapus data uji setelah selesai. Jika instalasi alat berbeda, set `BALLQISH_STAGING_CLI` ke path `supabase.exe`, `BALLQISH_PLAYWRIGHT_MODULE` ke modul Playwright, dan `BALLQISH_BROWSER_EXECUTABLE` ke executable Chrome. CLI harus sudah login ke akun yang punya akses Ballqish-staging.
+
+Untuk tes otomatis, jalankan `./scripts/run-midtrans-staging.ps1 -Dev -Storefront -Channel qris -Scenario settlement`. Gunakan `-Scenario cancel` untuk tes pembatalan. `npm run dev` biasa mengikuti Supabase di konfigurasi development. Pembayaran produksi tetap dinonaktifkan.
+
+### Demo dengan katalog Ballqish-project
+
+Dari folder `ecommerce`, jalankan `npm run checkout:demo`, lalu buka `http://localhost:4217/` dan masuk dengan akun Ballqish-project yang sudah terverifikasi. Untuk membatasi demo ke satu akun, gunakan `npm run checkout:demo -- -BuyerEmail nama@example.com`. Apabila login Google diperlukan, tambahkan redirect localhost ini ke daftar redirect Supabase atau gunakan port localhost yang sudah terdaftar dengan opsi `-Port`.
+
+Checkout memakai katalog, alamat, pesanan, dan stok Ballqish-project. Ongkir J&T dibaca dari RajaOngkir dengan asal Sruni, Gedangan, Sidoarjo. Ubah `-ShippingOriginId` atau `-PackagingGrams` jika pengaturan paket berbeda. Pembayaran memakai QRIS Midtrans Sandbox. Gunakan simulator Midtrans dan biarkan checkout terbuka sampai status terverifikasi. Konfirmasi sukses mengikuti alur stok biasa, sehingga jumlah stok berkurang dan pesanan lunas terlihat di admin Ballqish-project. Demo ini berjalan di loopback. Webhook dan rekonsiliasi untuk demo Cloudflare perlu dikonfigurasi dan diuji sebelum dibuka di domain.
 
 ## Alur data
 
@@ -273,19 +289,19 @@ Jika RLS, fungsi `is_admin()`, atau RPC `create_order_secure` belum dibuat, fitu
 
 ### Status stok
 
-Stok produk masih dalam masa transisi. Kolom `products.stock` menjadi stok terkini setelah migrasi dan backfill selesai. Sebelum backfill, beberapa halaman masih menghitung stok dari total `order_items`. Jangan mengisi `stock` langsung dari stok awal tanpa menjalankan backfill karena stok bisa terpotong dua kali.
+Skema Ballqish mendukung stok agregat dan stok per ukuran. Gunakan kontrol alokasi stok di admin agar reservasi, konfirmasi pembayaran, dan ketersediaan produk tetap konsisten.
 
 ### Pembayaran
 
-Checkout mencatat pesanan dan metode pembayaran yang dipilih. Pembayaran online belum terintegrasi dengan Midtrans atau gateway lain. Status pembayaran masih dikelola manual.
+Checkout demo memakai Midtrans Sandbox untuk simulasi QRIS dan RajaOngkir untuk tarif J&T. Pembayaran live belum diaktifkan. Lihat bagian demo lokal untuk konfigurasi dan cara uji.
 
 ### Modul pengrajin
 
-Modul pengrajin dan bahan sudah dihapus dari tampilan admin. Tabel `craftsmen` dan `raw_materials` tetap dipertahankan karena halaman produk masih membaca data `raw_materials`.
+Modul pengrajin dan bahan tidak menjadi bagian dari skema Ballqish yang baru.
 
 ### Pengujian
 
-Belum ada test suite otomatis. Verifikasi perubahan dilakukan dengan build kedua aplikasi dan pengecekan manual pada alur utama: login, katalog, detail produk, cart, wishlist, checkout, riwayat pesanan, dan admin.
+Jalankan build kedua aplikasi dan lint admin. Uji toko menggunakan `node --test scripts/input-validation.test.mjs scripts/midtrans-webhook.test.mjs scripts/shipping.test.mjs` dari folder `ecommerce`. Untuk uji database lokal, jalankan `node supabase/tests/run-local.mjs` dari root setelah mengisi `BALLQISH_PGLITE_MODULE` dengan lokasi modul PGlite lokal. Verifikasi integrasi pembayaran pada Sandbox.
 
 ## Kontribusi
 

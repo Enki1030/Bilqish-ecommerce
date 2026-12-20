@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { randomUUID } from 'node:crypto';
+
+const modulePath = process.env.BALLQISH_PGLITE_MODULE;
+if (!modulePath) throw Error('Set BALLQISH_PGLITE_MODULE to @electric-sql/pglite/dist/index.js');
+const { PGlite } = await import(pathToFileURL(modulePath).href);
+const db = new PGlite();
+const query = async (sql, params = []) => (await db.query(sql,params)).rows;
+const buyer = randomUUID(), other = randomUUID(), admin = randomUUID();
+const a = randomUUID(), b = randomUUID();
+const expires = new Date(Date.now() + 600_000).toISOString();
+const address = { name: 'Fixture Buyer', phone: '0123', address: 'Synthetic address' };
+const shipping = { cost: 15000, subtotal: 60000, weight: 800, origin: '001', destination: '002',
+  service: 'EZ', reference: 'test-quote', expires_at: expires };
+
+async function role(name, user) {
+  await db.exec('reset role');
+  await query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({sub:user})]);
+  await db.exec('set role ' + name);
+}
+
+async function checkout(user, key, fingerprint, product, size, qty = 1, method = 'digital') {
+  return (await query('select public.create_reserved_order($1,$2,$3,$4,$5,$6,$7,$8) as id',
+    [user,key,fingerprint,JSON.stringify([{product_id:product,size,quantity:qty}]),
+      JSON.stringify(address),JSON.stringify({...shipping,subtotal:60000*qty,weight:800*qty}),method,expires]))[0].id;
+}
+
+try {
+  await db.exec(`
+    create role anon; create role authenticated; create role service_role;
+    create schema auth; create schema storage;
+    create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table storage.buckets(id text primary key,name text,public boolean);
+    create table storage.objects(id uuid primary key,bucket_id text,name text);
+    alter table storage.objects enable row level security;
+    create function auth.jwt() returns jsonb language sql stable as
+      $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{}'::jsonb)$$;
+    create function auth.uid() returns uuid language sql stable as $$select (auth.jwt()->>'sub')::uuid$$;
+    grant usage on schema auth,storage to anon,authenticated,service_role;
+  `);
+  const migrations = new URL('../migrations/', import.meta.url);
+  for (const name of (await readdir(migrations)).filter(x=>x.endsWith('.sql')).sort()) {
+    try { await db.exec(await readFile(new URL(name,migrations),'utf8')); }
+    catch(error) { throw Error(name + ': ' + error.message); }
+  }
+  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,13);
+  console.log('PASS fresh schema contains 13 application tables');
+
+  await query("insert into auth.users values ($1,'buyer@example.test',now()),($2,'other@example.test',now()),($3,'admin@example.test',now())",[buyer,other,admin]);
+  await db.exec("insert into public.admin_emails(email) values ('admin@example.test')");
+  await query(`insert into public.products(id,name,price,cost_price,weight_grams,status,stock_mode,stock,sizes)
+    values ($1,'Aggregate test',60000,10000,700,'active','aggregate',1,array['39','40']),
+           ($2,'Size test',60000,10000,700,'active','per_size',null,null)`,[a,b]);
+  await query("insert into public.product_size_stocks(product_id,size,stock) values($1,'39',0),($1,'40',2)",[b]);
+  await db.exec("insert into public.articles(slug,title,content,status,published_at) values ('draft','Draft','Body','Draft',null),('public','Public','Body','Published',now())");
+  await role('anon');
+  assert.deepEqual(await query('select slug from public.articles'),[{slug:'public'}]);
+  await assert.rejects(query('select cost_price from public.products'), /permission denied/);
+  await role('authenticated',buyer);
+  await assert.rejects(query("select public.adjust_product_stock($1,null,1,0)",[a]), /Admin required/);
+  await assert.rejects(query('select public.list_admin_products()'), /Admin required/);
+  await assert.rejects(query('select * from public.get_admin_stock($1)',[a]), /Admin required/);
+  await role('service_role',buyer);
+  const key=randomUUID();
+  const order=await checkout(buyer,key,'a/39',a,'39');
+  assert.equal(await checkout(buyer,key,'a/39',a,'39'),order);
+  await assert.rejects(checkout(buyer,key,'a/40',a,'40'),/Checkout key already used/);
+  await assert.rejects(checkout(other,randomUUID(),'a/40',a,'40'),/Insufficient stock/);
+  await assert.rejects(checkout(other,randomUUID(),'b/39',b,'39'),/Insufficient stock/);
+  await checkout(other,randomUUID(),'b/40',b,'40');
+  await role('anon');
+  assert.deepEqual(await query('select size,available::int from public.get_catalog_availability($1)',[b]),[{size:'39',available:0},{size:'40',available:1}]);
+  await role('authenticated',buyer);
+  assert.deepEqual(await query('select id from public.orders'),[{id:order}]);
+  await assert.rejects(query('select unit_cost from public.order_items'),/permission denied/);
+  await role('authenticated',admin);
+  assert.deepEqual(await query('select size,physical::int,held::int,available::int from public.get_admin_stock($1)',[b]),[
+    {size:'39',physical:0,held:0,available:0},
+    {size:'40',physical:2,held:1,available:1},
+  ]);
+  assert.deepEqual(await query(
+    "select p->'sizes' as sizes,p->>'stock' as stock from public.list_admin_products() p where p->>'id'=$1",
+    [b]), [{sizes:['39','40'],stock:'2'}]);
+  await assert.rejects(query("select public.adjust_product_stock($1,null,-1,0)",[a]),/Invalid stock balance/);
+  await assert.rejects(query("select public.change_product_stock_mode($1,0,'per_size',$2)",[a,'{"39":1,"40":0}']),/Existing allocations/);
+  await role('anon');
+  assert.deepEqual(await query('select size,available::int from public.get_catalog_availability($1)',[a]),[{size:'39',available:0},{size:'40',available:0}]);
+  console.log('PASS sequential holds, per-size availability, replay and mismatched key, role isolation and HPP');
+  await role('service_role',buyer);
+  const external=(await query("select (public.start_payment_attempt($1,$2,$3,'fixture')).external_order_id as id",[order,randomUUID(),buyer]))[0].id;
+  const settle=() => query("select public.apply_sandbox_payment($1,'fixture-transaction','settlement',75000) as state",[external]);
+  await assert.rejects(query("select public.apply_sandbox_payment($1,'fixture-transaction','settlement',70000)",[external]),/Payment does not match/);
+  assert.deepEqual(await settle(),[{state:'settled'}]);
+  assert.deepEqual(await settle(),[{state:'settled'}]);
+  assert.deepEqual(await query("select public.apply_sandbox_payment($1,'fixture-transaction','expire',75000) as state",[external]),[{state:'settled'}]);
+  await db.exec('reset role');
+  assert.equal((await query('select stock from public.products where id=$1',[a]))[0].stock,0);
+  assert.equal((await query('select count(*)::int as n from public.payment_attempts where applied_at is not null'))[0].n,1);
+  const held=(await query('select id from public.orders where user_id=$1',[other]))[0].id;
+  await role('service_role',other);
+  const second=(await query("select (public.start_payment_attempt($1,$2,$3,'fixture')).external_order_id as id",[held,randomUUID(),other]))[0].id;
+  assert.deepEqual(await query("select public.apply_sandbox_payment($1,'fixture-late','expire',75000) as state",[second]),[{state:'expired'}]);
+  assert.deepEqual(await query("select public.apply_sandbox_payment($1,'fixture-late','expire',75000) as state",[second]),[{state:'expired'}]);
+  assert.deepEqual(await query("select public.apply_sandbox_payment($1,'fixture-late','settlement',75000) as state",[second]),[{state:'review'}]);
+  await db.exec('reset role');
+  assert.equal((await query("select stock from public.product_size_stocks where product_id=$1 and size='40'",[b]))[0].stock,2);
+  assert.equal((await query('select allocation_state from public.orders where id=$1',[held]))[0].allocation_state,'released');
+  console.log('PASS payment amount validation, duplicate settlement, expiry replay, out-of-order and late payment');
+
+  await role('service_role',buyer);
+  const cod=await checkout(buyer,randomUUID(),'b/40/cod',b,'40',1,'cod');
+  const transition=(action,tracking=null) => query('select public.change_cod_order($1,$2,$3) as state',[cod,action,tracking]);
+  await role('authenticated',buyer);
+  await assert.rejects(transition('approve'),/Admin required/);
+  await role('authenticated',admin);
+  const physical=async () => (await query("select physical::int from public.get_admin_stock($1) where size='40'",[b]))[0].physical;
+  assert.equal(await physical(),2);
+  assert.deepEqual(await transition('approve'),[{state:'ready'}]);
+  assert.equal(await physical(),2);
+  assert.deepEqual(await transition('dispatch','FIXTURE-TRACKING'),[{state:'shipped'}]);
+  assert.equal(await physical(),1);
+  assert.deepEqual(await transition('failed_delivery'),[{state:'return_pending'}]);
+  assert.equal(await physical(),1);
+  assert.deepEqual(await transition('return_sellable'),[{state:'returned'}]);
+  await assert.rejects(transition('return_sellable'),/Invalid COD transition/);
+  assert.equal(await physical(),2);
+  console.log('PASS local COD fixture: dispatch decrements, failure does not replenish, inspected return replenishes once');
+
+  const save = (id, fields, balances = null) => query('select public.save_admin_product($1,$2,$3) as id',
+    [id, JSON.stringify(fields), balances && JSON.stringify(balances)]);
+  const fields = {name:'Staging shoe',price:85000,cost_price:35000,material:'Fixture',weight_grams:650,
+    sizes:['39','40'],stock_mode:'per_size',status:'active'};
+  const fixture=(await save(null,fields,{'39':2,'40':3}))[0].id;
+  assert.deepEqual(await query('select size,physical::int from public.get_admin_stock($1)', [fixture]),
+    [{size:'39',physical:2},{size:'40',physical:3}]);
+  await assert.rejects(save(fixture,{stock:200}),/Use the stock adjustment controls/);
+  await save(fixture,{name:'Updated staging shoe',status:'archived'});
+  await role('anon');
+  assert.deepEqual(await query('select id from public.products where id=$1',[fixture]),[]);
+  await role('authenticated',buyer);
+  await assert.rejects(save(null,fields,{'39':2,'40':3}),/Admin required/);
+  console.log('PASS catalog RPC create, size balances, edit/archive, customer denial');
+
+  const advance=(operation,tracking=null,days=null) => query('select public.advance_admin_order($1,$2,$3,$4) as state',
+    [order,operation,tracking,days]);
+  await assert.rejects(advance('process'),/Admin required/);
+  await role('authenticated',admin);
+  await assert.rejects(advance('dispatch','FIXTURE-TOO-EARLY'),/Invalid fulfillment transition/);
+  assert.deepEqual(await advance('process'),[{state:'processing'}]);
+  await assert.rejects(advance('dispatch'),/Invalid fulfillment transition/);
+  assert.deepEqual(await advance('dispatch','FIXTURE-DIGITAL'),[{state:'shipped'}]);
+  assert.deepEqual(await advance('report_issue'),[{state:'delivery_issue'}]);
+  await assert.rejects(advance('complete',null,7),/Invalid fulfillment transition/);
+  assert.deepEqual(await advance('resume_delivery'),[{state:'shipped'}]);
+  await assert.rejects(advance('complete',null,91),/Invalid fulfillment transition/);
+  assert.deepEqual(await advance('complete',null,7),[{state:'completed'}]);
+  assert.equal((await query("select p->>'tracking_number' as resi from public.list_admin_orders() p where p->>'id'=$1",[order]))[0].resi,'FIXTURE-DIGITAL');
+  await db.exec('reset role');
+  assert.equal((await query("select (return_window_ends_at - completed_at = interval '7 days') as valid from public.orders where id=$1",[order]))[0].valid,true);
+  console.log('PASS paid fulfillment, required resi, and explicit test return window');
+
+  await query("update public.orders set created_at='2022-09-30 12:00+07', completed_at='2022-10-01 00:00+07' where id=$1",[order]);
+  await query("update public.products set model='EXACT', cost_price=20000 where id=$1",[a]);
+  const batch = randomUUID(), marketOrder = randomUUID();
+  await query(`insert into public.marketplace_import_batches(id,channel,file_name,file_size_bytes,row_count,imported_by,status,completed_at)
+    values($1,'shopee','fixture.csv',1,2,$2,'completed','2026-12-19 12:00+07')`,[batch,admin]);
+  await query(`insert into public.marketplace_orders(id,batch_id,channel,external_order_id,external_order_status,order_date,order_total,row_hash,imported_by)
+    values($1,$2,'shopee','fixture-erp','Selesai','2022-10-10 12:00+07',125000,repeat('1',64),$3)`,[marketOrder,batch,admin]);
+  await query(`insert into public.marketplace_order_items(marketplace_order_id,product_name,sku,quantity,unit_price,line_total,row_hash)
+    values($1,'Matched','exact',1,75000,75000,repeat('2',64)),($1,'Unknown','absent',1,50000,50000,repeat('3',64))`,[marketOrder]);
+  const report=async (from,to)=>(await query(
+    "select public.analytics_sales_report(array['website','shopee'],$1,$2,'month') as result",[from,to]))[0].result;
+  await role('authenticated',buyer);
+  await assert.rejects(report('2022-10-01','2022-10-31'), /Akses admin/);
+  await role('authenticated',admin);
+  const combined=await report('2022-10-01','2022-10-31');
+  assert.equal((await report('2022-09-01','2022-09-30')).totals.sales,0);
+  assert.equal(combined.totals.sales,185000);
+  assert.deepEqual(combined.costs,{total_lines:3,covered_lines:2,estimated_lines:1,gross_profit:105000});
+  console.log('PASS sales report recognizes completion in WIB and combines marketplace sales with partial cost coverage');
+  const dashboardReport=async (from,to)=>(await query(
+    "select public.dashboard_sales_report(array['website','shopee'],$1,$2,'month') as result",[from,to]))[0].result;
+  assert.equal((await dashboardReport('2022-10-01','2022-10-31')).totals.sales,60000);
+  assert.equal((await dashboardReport('2026-12-19','2026-12-19')).totals.sales,125000);
+  const allSales=await dashboardReport('2022-10-01','2026-12-31');
+  assert.equal(allSales.totals.sales,185000);
+  assert.equal(allSales.trend.find(row=>row.bucket==='2026-12-01').sales,125000);
+  assert.deepEqual(await query("select first_day::text,last_day::text from public.dashboard_sales_coverage() where channel='shopee'"),
+    [{first_day:'2026-12-19',last_day:'2026-12-19'}]);
+  await role('authenticated',buyer);
+  await assert.rejects(dashboardReport('2022-10-01','2026-12-31'),/Akses admin/);
+  console.log('PASS dashboard import-date basis, all-time bounds, and admin access; existing marketplace report retains transaction date');
+
+  await role('service_role',buyer);
+  const noReturnPolicyOrder=await checkout(buyer,randomUUID(),'b/40/no-return-policy',b,'40');
+  const noReturnPolicyPayment=(await query(
+    "select (public.start_payment_attempt($1,$2,$3,'fixture')).external_order_id as id",
+    [noReturnPolicyOrder,randomUUID(),buyer]))[0].id;
+  await query("select public.apply_sandbox_payment($1,'fixture-no-return-policy','settlement',75000)",[noReturnPolicyPayment]);
+  await role('authenticated',admin);
+  await query("select public.advance_admin_order($1,'process')",[noReturnPolicyOrder]);
+  await query("select public.advance_admin_order($1,'dispatch','FIXTURE-JNT')",[noReturnPolicyOrder]);
+  assert.deepEqual(await query("select public.advance_admin_order($1,'complete') as state",[noReturnPolicyOrder]),[{state:'completed'}]);
+  console.log('PASS paid and shipped order can be completed without a configured return window');
+
+  await role('service_role',buyer);
+  const snapOrder=await checkout(buyer,randomUUID(),'b/40/snap',b,'40');
+  const attempt=randomUUID();
+  const claim=() => query('select public.claim_sandbox_snap($1,$2,$3) as result',[snapOrder,buyer,attempt]);
+  const firstClaim=(await claim())[0].result;
+  assert.equal(firstClaim.status,'claimed');
+  assert.equal(firstClaim.amount,75000);
+  assert.deepEqual(await claim(),[{result:{status:'processing'}}]);
+  assert.deepEqual(await query('select public.finish_sandbox_snap($1,$2) as saved',[firstClaim.externalId,'fixture-token']),[{saved:true}]);
+  assert.deepEqual(await claim(),[{result:{status:'ready',token:'fixture-token'}}]);
+  assert.deepEqual(await query('select public.finish_sandbox_snap($1,$2) as saved',[firstClaim.externalId,'wrong-token']),[{saved:false}]);
+  assert.deepEqual(await query('select * from public.claim_sandbox_reconciliation(5)'),[{external_id:firstClaim.externalId}]);
+  assert.deepEqual(await query('select * from public.claim_sandbox_reconciliation(5)'),[]);
+  await role('authenticated',buyer);
+  await assert.rejects(claim(),/permission denied/);
+  console.log('PASS Snap single claim, persisted replay and buyer RPC denial');
+
+  const path='blog/'+randomUUID()+'.webp';
+  const media='https://cwwcatlrwhbrkufeascd.supabase.co/functions/v1/article-media/'+path;
+  const isPublished=async () => (await query('select public.is_published_article_media($1) as allowed',[path]))[0].allowed;
+  await role('authenticated',admin);
+  await query("insert into public.articles(slug,title,content,status) values ('media-test','Fixture',$1,'Draft')",
+    ['<img src="'+media+'">']);
+  await role('anon');
+  assert.equal(await isPublished(),false);
+  await role('authenticated',admin);
+  await query("update public.articles set status='Published' where slug='media-test'");
+  await role('anon');
+  assert.equal(await isPublished(),true);
+  await role('authenticated',admin);
+  await query("update public.articles set status='Draft' where slug='media-test'");
+  await role('anon');
+  assert.equal(await isPublished(),false);
+  console.log('PASS article media follows publication state');
+} finally {
+  await db.close();
+}

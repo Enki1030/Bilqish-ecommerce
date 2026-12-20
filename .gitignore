@@ -1,13 +1,35 @@
-# Local-only database notes and SQL migrations.
-# Never commit the sql folder.
+# Local review, historical SQL, and design/agent workspaces.
 /sql/
+/review/
+/design/
+/.agents/
+/.codex/
+/.qodo/
 
-# Environment files
+# Private configuration and database tooling state.
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+**/supabase/.temp/
+**/supabase/.branches/
 
-# Internal documentation. Keep README files only.
-*.md
+# Marketplace exports and other local data files.
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.tsv
+
+# Dependencies, build outputs, and local editor settings.
+node_modules/
+dist/
+.astro/
+.wrangler/
+.vscode/
+*.log
+
+# Internal Markdown stays local. Keep README files only.
+*.[mM][dD]
 !README.md
-!**/README.md

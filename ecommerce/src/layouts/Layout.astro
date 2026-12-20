@@ -5,16 +5,17 @@ import ConfirmDialog from '../components/ConfirmDialog.astro';
 
 interface Props {
 	title: string;
+	description?: string;
 }
 
-const { title } = Astro.props;
+const { title, description = 'Ballqish Shoes - The Best Quality' } = Astro.props;
 ---
 
 <!doctype html>
 <html lang="id">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="description" content="Ballqish Shoes - The Best Quality" />
+		<meta name="description" content={description} />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
 		{/* Font Ballqish — dimuat di <head> agar Playfair Display/Manrope/Inter

@@ -1,9 +1,18 @@
+import { useOwnerFeedback } from '../components/OwnerFeedback';
+import { OwnerSelect } from '../components/OwnerSelect';
 import { useState, useEffect, useMemo } from 'react';
-import { supabase } from '../lib/supabase';
-import { Search, Package, Phone, User, Calendar, RefreshCw, CheckCircle2, Truck, ArrowUpDown, ChevronDown, RotateCcw } from 'lucide-react';
+import { usesBallqishSchema, supabase } from '../lib/supabase';
+import { useSearchParams } from 'react-router-dom';
+import { OwnerDialog } from '../components/OwnerDialog';
+import { orderStage, orderWorkflow } from '../lib/orderStatus';
+import { Search, Package, Phone, User, RefreshCw, CheckCircle2, Truck, RotateCcw, SlidersHorizontal } from 'lucide-react';
 
 // Status Types & Definitions
-type MainTab = 'all' | 'new' | 'processing' | 'shipping' | 'issues';
+type MainTab = 'all' | (typeof orderWorkflow)[number]['id'];
+
+const orderDates = { all: "Semua tanggal", today: "Hari ini", "7days": "7 hari terakhir", "30days": "30 hari terakhir" };
+const orderSorts = { newest: "Terbaru", oldest: "Terlama", highest: "Total tertinggi", lowest: "Total terendah" };
+const searchFields = { id: "Kode pesanan", product: "Nama produk", customer: "Pelanggan atau nomor HP" };
 
 interface SubTabOption {
   id: string;
@@ -11,12 +20,25 @@ interface SubTabOption {
   statuses?: string[];
 }
 
+const allStatusOptions: SubTabOption[] = [
+  { id: 'all', label: 'Semua status' },
+  ...orderWorkflow.map(stage => ({ id: stage.id, label: stage.label })),
+  { id: 'dibatalkan', label: 'Dibatalkan', statuses: ['Dibatalkan'] },
+  { id: 'dikembalikan', label: 'Dikembalikan', statuses: ['Dikembalikan'] },
+];
+
 export default function Orders() {
+  const feedback = useOwnerFeedback();
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [transition, setTransition] = useState<string | null>(null);
+  const [trackingOrder, setTrackingOrder] = useState<string | null>(null);
+  const [tracking, setTracking] = useState('');
   
   // Tab State
-  const [activeMainTab, setActiveMainTab] = useState<MainTab>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeMainTab: MainTab = orderWorkflow.find(stage => stage.id === requestedTab)?.id ?? 'all';
   const [activeSubTab, setActiveSubTab] = useState<string>('all');
   
   // Filter States
@@ -25,8 +47,14 @@ export default function Orders() {
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7days' | '30days'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
 
+  const [filterDraft, setFilterDraft] = useState<{ search: typeof searchCategory; date: typeof dateFilter; sort: typeof sortBy; status: string } | null>(null);
+  const openFilters = () => setFilterDraft({ search: searchCategory, date: dateFilter, sort: sortBy, status: activeSubTab });
+
   useEffect(() => {
     fetchOrders();
+    const refresh = () => { if (document.visibilityState === 'visible') void fetchOrders(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
 
   // Reset sub-tab when main tab changes
@@ -36,6 +64,23 @@ export default function Orders() {
 
   async function fetchOrders() {
     setLoading(true);
+    if (usesBallqishSchema) {
+      const results: unknown[] = [];
+      const pageLimit = 100;
+      for (let offset=0; ; offset+=pageLimit) {
+        const {data,error} = await supabase.rpc('list_admin_orders',{page_offset:offset,page_limit:pageLimit});
+        if (error || !Array.isArray(data)) {
+          void feedback.alert('Daftar pesanan tidak bisa dimuat.');
+          setLoading(false);
+          return;
+        }
+        results.push(...data);
+        if (data.length < pageLimit) break;
+      }
+      setOrders(results);
+      setLoading(false);
+      return;
+    }
     const { data, error } = await supabase
       .from('orders')
       .select('*, order_items(*)')
@@ -49,6 +94,49 @@ export default function Orders() {
     setLoading(false);
   }
 
+  async function advance(orderId:string, operation:string, trackingNumber:string | null = null) {
+    if (transition) return;
+    setTransition(orderId);
+    try {
+      const config = import.meta.env.VITE_STAGING_RETURN_WINDOW_DAYS;
+      const days = typeof config === 'string' && /^\d{1,2}$/.test(config) ? Number(config) : null;
+      const {error} = await supabase.rpc('advance_admin_order',{
+        target:orderId,operation,tracking:trackingNumber,return_days:operation==='complete' && days !== null && days <= 90 ? days : null,
+      });
+      if (error) void feedback.alert('Status atau pembayaran saat ini tidak mengizinkan tindakan ini.', 'Pesanan gagal diperbarui');
+      else {
+        setTrackingOrder(null);
+        await fetchOrders();
+      }
+    } finally { setTransition(null); }
+  }
+
+  function orderActions(order:any) {
+    const cod = order.payment_method === 'cod';
+    const stage = order.fulfillment_status;
+    const actions: [string,string][] = [];
+    if (stage === 'pending_cod_review') actions.push(['approve','Setujui COD uji'],['cancel','Batalkan']);
+    if (stage === 'pending_payment') actions.push(['cancel','Batalkan sebelum bayar']);
+    if (stage === 'ready') actions.push(cod ? ['cancel','Batalkan'] : ['process','Proses pesanan']);
+    if (stage === 'processing' || (stage === 'ready' && cod)) actions.push(['dispatch','Masukkan resi J&T']);
+    if (stage === 'shipped' && order.payment_status === 'paid') actions.push(['complete','Selesaikan pesanan'],['report_issue','Tandai terkendala']);
+    if (stage === 'delivery_issue') actions.push(['resume_delivery','Lanjutkan pengiriman']);
+    if (stage === 'shipped' && cod && order.payment_status !== 'paid') {
+      actions.push(['receipt','Konfirmasi penerimaan COD uji'],['failed_delivery','Pengiriman gagal']);
+    }
+    if (stage === 'return_pending' && cod) actions.push(['return_sellable','Retur layak jual'],['return_damaged','Retur rusak']);
+    return <><span className="text-xs text-gray-600">Pembayaran · {order.payment_status === 'paid' ? 'Dibayar' : order.payment_status === 'unpaid' ? 'Belum dibayar' : 'Perlu pemeriksaan'}</span>
+      {order.tracking_number && <span className="text-xs">Resi J&amp;T {order.tracking_number}</span>}
+      {actions.map(([operation,label]) => <button type="button" className="owner-control owner-control-primary w-full" key={operation} disabled={Boolean(transition)}
+        onClick={async () => {
+          if (operation==='dispatch') { setTracking(''); setTrackingOrder(order.id); return; }
+          if (operation.startsWith('return_') || operation==='cancel' || operation==='receipt') {
+            if (!await feedback.confirm('Terapkan perubahan ini pada pesanan?',label,label)) return;
+          }
+          await advance(order.id,operation);
+        }}>{label}</button>)}</>;
+  }
+
   async function updateOrderStatus(orderId: string, newStatus: string) {
     const { error } = await supabase
       .from('orders')
@@ -56,85 +144,31 @@ export default function Orders() {
       .eq('id', orderId);
 
     if (error) {
-      console.error('Update status error:', error);
-      alert(`Gagal mengupdate status pesanan: ${error.message || 'Error tidak diketahui'}`);
+      void feedback.alert('Muat ulang pesanan dan coba lagi.', 'Status gagal diperbarui');
     } else {
       fetchOrders();
     }
   }
 
-  // Define Sub-tabs per Main Tab
-  const subTabsMap: Record<MainTab, SubTabOption[]> = {
-    all: [
-      { id: 'all', label: 'Semua Status' },
-      { id: 'aktif', label: 'Pesanan Aktif' },
-      { id: 'baru', label: 'Pesanan Baru (<24j Login)', statuses: ['Pesanan Baru', 'Belum Diproses'] },
-      { id: 'selesai', label: 'Pesanan Selesai', statuses: ['Selesai'] },
-      { id: 'dibatalkan', label: 'Pesanan Dibatalkan', statuses: ['Dibatalkan'] },
-      { id: 'dikembalikan', label: 'Pesanan Dikembalikan', statuses: ['Dikembalikan'] }
-    ],
-    new: [
-      { id: 'all', label: 'Semua Status' },
-      { id: 'belum_diproses', label: 'Belum Diproses', statuses: ['Pesanan Baru', 'Belum Diproses'] }
-    ],
-    processing: [
-      { id: 'all', label: 'Semua Status' },
-      { id: 'siap_pickup', label: 'Siap Pickup', statuses: ['Siap Pickup'] },
-      { id: 'gagal_pickup', label: 'Gagal Pickup', statuses: ['Gagal Pickup'] }
-    ],
-    shipping: [
-      { id: 'all', label: 'Semua Status' },
-      { id: 'diterima_ekspedisi', label: 'Diterima Ekspedisi', statuses: ['Diterima Ekspedisi', 'Dikirim'] },
-      { id: 'dalam_pengiriman', label: 'Dalam Pengiriman', statuses: ['Dalam Pengiriman'] },
-      { id: 'tiba', label: 'Tiba di Tujuan', statuses: ['Tiba di Tujuan'] }
-    ],
-    issues: [
-      { id: 'all', label: 'Semua Status' },
-      { id: 'pengiriman_gagal', label: 'Pengiriman Gagal', statuses: ['Pengiriman Gagal'] },
-      { id: 'komplain', label: 'Komplain / Retur', statuses: ['Komplain / Retur', 'Komplain', 'Retur'] }
-    ]
-  };
+  const statusOptions = activeMainTab === 'all' ? allStatusOptions : allStatusOptions.slice(0, 1);
 
-  // Counting badges for Main Tabs
   const counts = useMemo(() => {
-    const res: Record<MainTab, number> = { all: orders.length, new: 0, processing: 0, shipping: 0, issues: 0 };
-
-    orders.forEach(o => {
-      const st = o.status || 'Diproses';
-
-      if (['Pesanan Baru', 'Belum Diproses'].includes(st)) res.new++;
-      if (['Diproses', 'Siap Pickup', 'Gagal Pickup'].includes(st)) res.processing++;
-      if (['Dikirim', 'Diterima Ekspedisi', 'Dalam Pengiriman', 'Tiba di Tujuan'].includes(st)) res.shipping++;
-      if (['Pengiriman Gagal', 'Komplain / Retur', 'Komplain', 'Retur', 'Terkendala'].includes(st)) res.issues++;
-    });
-    return res;
+    const totals: Record<MainTab, number> = { all: orders.length, new: 0, processing: 0, shipping: 0, completed: 0, issues: 0 };
+    for (const order of orders) {
+      const stage = orderStage(order);
+      if (stage) totals[stage.id]++;
+    }
+    return totals;
   }, [orders]);
 
   // Main Filter Logic
   const filteredOrders = useMemo(() => {
     return orders.filter(o => {
-      const st = o.status || 'Diproses';
-
-      // 1. Filter by Main Tab
-      if (activeMainTab === 'new') {
-        if (!['Pesanan Baru', 'Belum Diproses'].includes(st)) return false;
-      } else if (activeMainTab === 'processing') {
-        if (!['Diproses', 'Siap Pickup', 'Gagal Pickup'].includes(st)) return false;
-      } else if (activeMainTab === 'shipping') {
-        if (!['Dikirim', 'Diterima Ekspedisi', 'Dalam Pengiriman', 'Tiba di Tujuan'].includes(st)) return false;
-      } else if (activeMainTab === 'issues') {
-        if (!['Pengiriman Gagal', 'Komplain / Retur', 'Komplain', 'Retur', 'Terkendala'].includes(st)) return false;
-      }
-
-      // 2. Filter by Sub Tab
-      if (activeSubTab !== 'all') {
-        const currentSubTabs = subTabsMap[activeMainTab];
-        const selectedSub = currentSubTabs.find(s => s.id === activeSubTab);
-        if (selectedSub?.statuses) {
-          if (!selectedSub.statuses.includes(st)) return false;
-        } else if (activeMainTab === 'all') {
-          if (activeSubTab === 'aktif' && ['Selesai', 'Dibatalkan', 'Dikembalikan'].includes(st)) return false;
-        }
+      const stage = orderStage(o);
+      if (activeMainTab !== 'all' && stage?.id !== activeMainTab) return false;
+      if (activeMainTab === 'all' && activeSubTab !== 'all') {
+        const selected = allStatusOptions.find(option => option.id === activeSubTab);
+        if (selected?.statuses ? !selected.statuses.includes(o.status) : activeSubTab !== stage?.id) return false;
       }
 
       // 3. Search Query Filter
@@ -177,6 +211,7 @@ export default function Orders() {
 
   const resetFilters = () => {
     setSearchQuery('');
+    setSearchCategory('id');
     setDateFilter('all');
     setSortBy('newest');
     setActiveSubTab('all');
@@ -254,7 +289,7 @@ export default function Orders() {
     if (st === 'Pengiriman Gagal') {
       return [
         { value: 'Pengiriman Gagal', label: 'Pengiriman Gagal' },
-        { value: 'Dalam Pengiriman', label: 'Dalam Pengiriman (Kirim Ulang)' },
+        { value: 'Dalam Pengiriman', label: 'Dalam Pengiriman (Kirim ulang)' },
         { value: 'Diterima Ekspedisi', label: '↩ Kembali ke Diterima Ekspedisi' },
         { value: 'Dibatalkan', label: 'Dibatalkan' }
       ];
@@ -295,178 +330,67 @@ export default function Orders() {
   }
 
   return (
-    <div className="space-y-6 max-w-[1400px] mx-auto font-sans pb-12">
-      {/* 1. Header Summary Stats */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6 border-b border-[#E2E8F0] pb-4">
-        <div>
-          <h1 className="text-[24px] font-bold text-[#1A1A1A] tracking-tight">Kelola Pesanan</h1>
-          <p className="text-[12px] font-normal text-[#71717A] mt-1">Kelola, verifikasi, dan pantau status transaksi toko secara terstruktur.</p>
+    <div className="owner-page owner-orders space-y-4 pb-12">
+      <header className="owner-list-heading">
+        <div><h1>Pesanan</h1><p className="owner-subtitle">Kelola dan pantau pesanan toko.</p></div>
+        <button type="button" className="owner-control catalog-filter-mobile" onClick={openFilters}><SlidersHorizontal size={16} />Filter</button>
+      </header>
+
+      <div className="owner-list-toolbar orders-toolbar">
+        <div className="owner-list-tabs" role="group" aria-label="Kelompok pesanan">
+          {([
+            ['all', 'Semua'], ...orderWorkflow.map(stage => [stage.id, stage.label] as const),
+          ] as const).map(([id, label]) => <button key={id} type="button" aria-pressed={activeMainTab === id}
+            onClick={() => setSearchParams(previous => {
+              const next = new URLSearchParams(previous);
+              if (id === 'all') next.delete('tab'); else next.set('tab', id);
+              return next;
+            })}>
+            {label}{counts[id] > 0 && <span>{counts[id]}</span>}
+          </button>)}
         </div>
-
-        <div className="flex flex-wrap items-center gap-4 text-[12px] text-[#71717A] bg-slate-50 px-4 py-2 rounded-lg border border-[#E2E8F0]">
-          <div>Pesanan Otomatis: <span className="font-medium text-[#1A1A1A]">0 / 20</span></div>
-          <div className="h-3 w-[1px] bg-slate-300"></div>
-          <div>Pesanan COD: <span className="font-medium text-[#1A1A1A]">0 / 5</span></div>
-          <div className="h-3 w-[1px] bg-slate-300"></div>
-          <div>Aktif Pengiriman: <span className="font-medium text-[#5c1616]">{counts.shipping} Aktif</span></div>
-        </div>
-      </div>
-
-      {/* 1. Main Navigation Tabs (Semua on Far Left) */}
-      <div className="border-b border-[#E2E8F0] mb-4 overflow-x-auto">
-        <nav className="flex space-x-8 min-w-max">
-          {[
-            { id: 'all', label: 'Semua', count: counts.all },
-            { id: 'new', label: 'Pesanan Baru', count: counts.new },
-            { id: 'processing', label: 'Diproses', count: counts.processing },
-            { id: 'shipping', label: 'Pengiriman', count: counts.shipping },
-            { id: 'issues', label: 'Terkendala', count: counts.issues },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveMainTab(tab.id as MainTab)}
-              className={`pb-3 text-[14px] font-semibold transition-all relative flex items-center gap-2 cursor-pointer ${
-                activeMainTab === tab.id
-                  ? 'text-[#5c1616] border-b-2 border-[#5c1616]'
-                  : 'text-[#71717A] hover:text-[#1A1A1A]'
-              }`}
-            >
-              {tab.label}
-              {tab.count > 0 && (
-                <span className={`text-[12px] px-2 py-0.5 rounded-full font-medium ${
-                  activeMainTab === tab.id ? 'bg-[#5c1616] text-white' : 'bg-slate-100 text-[#71717A]'
-                }`}>
-                  {tab.count}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
-      </div>
-
-      {/* 2. Sub-Pills Filters */}
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        {subTabsMap[activeMainTab].map(sub => (
-          <button
-            key={sub.id}
-            onClick={() => setActiveSubTab(sub.id)}
-            className={`px-3.5 py-1.5 rounded-lg text-[12px] font-medium transition-all cursor-pointer ${
-              activeSubTab === sub.id
-                ? 'bg-[#5c1616] text-white shadow-xs font-semibold'
-                : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
-            }`}
-          >
-            {sub.label}
-          </button>
-        ))}
-      </div>
-
-      {/* 3. Layered Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm mb-6 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          {/* Search Category + Input */}
-          <div className="md:col-span-5 flex border border-gray-300 rounded-lg overflow-hidden focus-within:ring-1 focus-within:ring-primary focus-within:border-primary">
-            <select
-              value={searchCategory}
-              onChange={(e) => setSearchCategory(e.target.value as any)}
-              className="bg-gray-50 text-xs font-semibold text-gray-700 px-3 border-r border-gray-300 outline-none cursor-pointer"
-            >
-              <option value="id">Kode Pesanan</option>
-              <option value="product">Nama Produk</option>
-              <option value="customer">Pelanggan / HP</option>
-            </select>
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  searchCategory === 'id' ? 'Contoh: 8a4b7c10...' :
-                  searchCategory === 'product' ? 'Contoh: Oxford Pantofel...' :
-                  'Nama pembeli atau No. HP...'
-                }
-                className="w-full pl-9 pr-3 py-2 text-xs outline-none bg-white"
-              />
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-            </div>
-          </div>
-
-          {/* Date Range */}
-          <div className="md:col-span-3 relative">
-            <select
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value as any)}
-              className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-8 py-2 text-xs font-medium text-gray-700 outline-none appearance-none cursor-pointer focus:border-primary"
-            >
-              <option value="all">📅 Range Tanggal (Semua)</option>
-              <option value="today">Hari Ini</option>
-              <option value="7days">7 Hari Terakhir</option>
-              <option value="30days">30 Hari Terakhir</option>
-            </select>
-            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
-          </div>
-
-          {/* Profit & Sort */}
-          <div className="md:col-span-4 relative">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="w-full bg-white border border-gray-300 rounded-lg pl-9 pr-8 py-2 text-xs font-medium text-gray-700 outline-none appearance-none cursor-pointer focus:border-primary"
-            >
-              <option value="newest">Sortir: Pesanan Terbaru</option>
-              <option value="oldest">Sortir: Pesanan Terlama</option>
-              <option value="highest">Profit / Total: Nominal Tertinggi</option>
-              <option value="lowest">Profit / Total: Nominal Terendah</option>
-            </select>
-            <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={15} />
-            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={14} />
-          </div>
-        </div>
-
-        {/* Filter Summary */}
-        <div className="flex justify-between items-center pt-2 border-t border-gray-100 text-xs">
-          <span className="text-gray-500">
-            Menampilkan <span className="font-bold text-gray-900">{filteredOrders.length}</span> dari {orders.length} pesanan
-          </span>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={resetFilters}
-              className="text-gray-500 hover:text-primary flex items-center gap-1 font-medium transition-colors cursor-pointer"
-            >
-              <RefreshCw size={12} /> Reset Filter
-            </button>
+        <div className="owner-list-filter-row">
+          <label className="owner-search"><Search size={16} />
+            <input type="search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
+              aria-label={"Cari " + searchFields[searchCategory].toLowerCase()} placeholder={"Cari " + searchFields[searchCategory].toLowerCase()} />
+          </label>
+          <div className="catalog-filter-wide owner-list-actions">
+            <OwnerSelect className="owner-control" value={dateFilter} onChange={e => setDateFilter(e.target.value as typeof dateFilter)} aria-label="Tanggal pesanan">
+              {Object.entries(orderDates).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </OwnerSelect>
+            <OwnerSelect className="owner-control" value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)} aria-label="Urutkan pesanan">
+              {Object.entries(orderSorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </OwnerSelect>
+            <button type="button" className="owner-control" onClick={openFilters}><SlidersHorizontal size={16} />Filter lanjutan</button>
           </div>
         </div>
       </div>
-
+      <div className="owner-list-meta items-center">
+        <span>{filteredOrders.length} dari {orders.length} pesanan</span>
+        {(searchQuery || searchCategory !== "id" || dateFilter !== "all" || sortBy !== "newest" || activeSubTab !== "all") &&
+          <button type="button" className="owner-control" onClick={resetFilters}>Reset filter</button>}
+      </div>
       {/* 4. Orders List View */}
       <div className="space-y-4">
         {filteredOrders.length === 0 ? (
-          <div className="text-center py-16 bg-white rounded-xl border border-gray-200">
-            <Package className="mx-auto h-12 w-12 text-gray-300 mb-3" />
-            <h3 className="text-sm font-bold text-gray-900 mb-1 font-heading">Tidak Ada Pesanan Ditemukan</h3>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto mb-4">
-              Tidak ada transaksi yang cocok dengan tab atau filter pencarian Anda saat ini.
-            </p>
-            <button
-              onClick={resetFilters}
-              className="px-4 py-2 bg-primary text-white text-xs font-button rounded hover:bg-primary-hover transition-colors cursor-pointer"
-            >
-              Reset Semua Filter
-            </button>
+          <div className="owner-empty">
+            <span className="owner-empty-icon"><Package size={19} /></span>
+            <h2>Pesanan tidak ditemukan</h2>
+            <p>Coba kata kunci lain atau reset filter.</p>
+            <button type="button" className="owner-control owner-control-primary" onClick={resetFilters}>Reset filter</button>
           </div>
         ) : (
           filteredOrders.map(order => {
-            const currentSt = order.status || 'Diproses';
+            const currentSt = order.status || 'Status belum tersedia';
+            const stage = orderStage(order);
             const availableOptions = getContextualOptions(currentSt);
 
             return (
-              <div key={order.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden hover:border-gray-300 transition-all">
+              <div key={order.id} className="order-list-card">
                 {/* Top Order Card Bar */}
                 <div className="bg-gray-50 px-5 py-3 border-b border-gray-200 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-medium text-gray-900 font-body">ID: #{order.id.slice(0, 8).toUpperCase()}</span>
+                    <span className="font-medium text-gray-900 ">ID: #{order.id.slice(0, 8).toUpperCase()}</span>
                     <span className="text-gray-400">•</span>
                     <span className="text-gray-500">{new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     <span className="text-gray-400">•</span>
@@ -477,17 +401,8 @@ export default function Orders() {
 
                   {/* Status Badge */}
                   <div className="flex items-center gap-2">
-                    <span className={`px-2.5 py-1 rounded text-xs font-medium ${
-                      ['Belum Diproses', 'Pesanan Baru'].includes(currentSt) ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                      currentSt === 'Diproses' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' :
-                      currentSt === 'Siap Pickup' ? 'bg-blue-50 text-blue-700 border border-blue-200' :
-                      ['Dikirim', 'Diterima Ekspedisi', 'Dalam Pengiriman'].includes(currentSt) ? 'bg-purple-50 text-purple-700 border border-purple-200' :
-                      currentSt === 'Tiba di Tujuan' ? 'bg-teal-50 text-teal-700 border border-teal-200' :
-                      currentSt === 'Selesai' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                      currentSt === 'Dikembalikan' ? 'bg-orange-50 text-orange-700 border border-orange-200' :
-                      'bg-rose-50 text-rose-700 border border-rose-200'
-                    }`}>
-                      {currentSt}
+                    <span className="owner-status" data-tone={stage?.tone ?? (currentSt === 'Dibatalkan' ? 'rose' : undefined)}>
+                      {stage?.label ?? currentSt}
                     </span>
                   </div>
                 </div>
@@ -505,7 +420,7 @@ export default function Orders() {
                           <div className="flex-1 min-w-0">
                             <p className="font-medium text-gray-900 text-xs truncate">{item.product_name}</p>
                             <p className="text-[11px] text-gray-500 mt-0.5">Ukuran: {item.size} | Model: {item.outsole_model || 'Standard'}</p>
-                            <p className="text-xs font-normal text-gray-700 mt-1">{item.quantity}x <span className="font-body">Rp {item.price?.toLocaleString('id-ID')}</span></p>
+                            <p className="text-xs font-normal text-gray-700 mt-1">{item.quantity}x <span className="">Rp {item.price?.toLocaleString('id-ID')}</span></p>
                           </div>
                         </div>
                       ))}
@@ -519,26 +434,27 @@ export default function Orders() {
                       </div>
                       <div className="pt-2 border-t border-gray-100">
                         <span className="text-gray-400 font-normal">Total Tagihan:</span>
-                        <p className="text-xs font-medium text-primary font-body mt-0.5">Rp {order.total_amount?.toLocaleString('id-ID')}</p>
+                        <p className="text-xs font-medium text-primary  mt-0.5">Rp {order.total_amount?.toLocaleString('id-ID')}</p>
                       </div>
                     </div>
 
                     {/* Right: Quick Action Buttons & Status Changer */}
                     <div className="lg:col-span-2 flex flex-col gap-2 justify-center border-t lg:border-t-0 border-gray-100 pt-3 lg:pt-0">
+                      {usesBallqishSchema ? orderActions(order) : <>
                       {/* Contextual Quick Action Button */}
                       {['Belum Diproses', 'Pesanan Baru'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Diproses')}
-                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
-                          <CheckCircle2 size={13} /> Proses Pesanan
+                          <CheckCircle2 size={13} /> Proses pesanan
                         </button>
                       )}
 
                       {currentSt === 'Diproses' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Siap Pickup')}
-                          className="w-full bg-[#5c1616] hover:bg-[#400f0f] text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
                           <Truck size={13} /> Siap Pickup
                         </button>
@@ -547,7 +463,7 @@ export default function Orders() {
                       {currentSt === 'Siap Pickup' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Diterima Ekspedisi')}
-                          className="w-full bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
                           <Truck size={13} /> Serahkan Ekspedisi
                         </button>
@@ -556,16 +472,16 @@ export default function Orders() {
                       {currentSt === 'Gagal Pickup' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Siap Pickup')}
-                          className="w-full bg-amber-600 hover:bg-amber-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
-                          <RefreshCw size={13} /> Coba Pickup Lagi
+                          <RefreshCw size={13} /> Coba pickup lagi
                         </button>
                       )}
 
                       {['Diterima Ekspedisi', 'Dikirim'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dalam Pengiriman')}
-                          className="w-full bg-purple-600 hover:bg-purple-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
                           <Truck size={13} /> Dalam Pengiriman
                         </button>
@@ -574,7 +490,7 @@ export default function Orders() {
                       {currentSt === 'Dalam Pengiriman' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Tiba di Tujuan')}
-                          className="w-full bg-teal-600 hover:bg-teal-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
                           <CheckCircle2 size={13} /> Tiba di Tujuan
                         </button>
@@ -583,16 +499,16 @@ export default function Orders() {
                       {currentSt === 'Tiba di Tujuan' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Selesai')}
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
-                          <CheckCircle2 size={13} /> Konfirmasi Selesai
+                          <CheckCircle2 size={13} /> Konfirmasi selesai
                         </button>
                       )}
 
                       {currentSt === 'Pengiriman Gagal' && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dalam Pengiriman')}
-                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
                           <RefreshCw size={13} /> Kirim Ulang
                         </button>
@@ -601,30 +517,31 @@ export default function Orders() {
                       {['Komplain / Retur', 'Komplain', 'Retur'].includes(currentSt) && (
                         <button
                           onClick={() => updateOrderStatus(order.id, 'Dikembalikan')}
-                          className="w-full bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-medium py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer min-h-[40px]"
+                          className="owner-control owner-control-primary w-full"
                         >
-                          <RotateCcw size={13} /> Proses Pengembalian
+                          <RotateCcw size={13} /> Proses pengembalian
                         </button>
                       )}
 
                       {/* Manual Contextual Status Override Select */}
                       <div className="w-full">
                         <label className="block text-[11px] font-medium text-gray-500 mb-1">
-                          Ubah Status
+                          Ubah status
                         </label>
                         <div className="relative">
-                          <select
+                          <OwnerSelect
                             value={currentSt}
                             onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                            className="w-full appearance-none bg-white border border-gray-300 hover:border-primary text-gray-800 font-medium text-xs py-1.5 pl-2.5 pr-7 rounded-lg cursor-pointer outline-none transition-all focus:ring-1 focus:ring-primary focus:border-primary"
+                            aria-label={"Ubah status pesanan " + order.id.slice(0, 8).toUpperCase()}
+                            className="owner-control w-full"
                           >
                             {availableOptions.map(opt => (
                               <option key={opt.value} value={opt.value}>{opt.label}</option>
                             ))}
-                          </select>
-                          <ChevronDown size={14} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+                          </OwnerSelect>
                         </div>
                       </div>
+                      </>}
                     </div>
                   </div>
                 </div>
@@ -633,6 +550,38 @@ export default function Orders() {
           })
         )}
       </div>
+      {feedback.dialog}
+      {trackingOrder && <OwnerDialog title="Masukkan resi J&T" onClose={() => setTrackingOrder(null)}>
+        <form onSubmit={event => { event.preventDefault(); void advance(trackingOrder,'dispatch',tracking.trim()); }} className="space-y-3">
+          <label className="block">Nomor resi J&T
+            <input className="owner-control w-full" required maxLength={80} value={tracking} onChange={event => setTracking(event.target.value)} />
+          </label>
+          <button className="owner-control owner-control-primary" disabled={!tracking.trim() || Boolean(transition)}>Simpan resi dan tandai dikirim</button>
+        </form>
+      </OwnerDialog>}
+      {filterDraft && <OwnerDialog title="Filter pesanan" onClose={() => setFilterDraft(null)}>
+        <div className="owner-filter-fields">
+          <label>Cari berdasarkan<OwnerSelect aria-label="Cari berdasarkan" value={filterDraft.search} onChange={e => setFilterDraft({ ...filterDraft, search: e.target.value as typeof searchCategory })}>
+            {Object.entries(searchFields).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </OwnerSelect></label>
+          <label>Status<OwnerSelect aria-label="Status pesanan" value={filterDraft.status} onChange={e => setFilterDraft({ ...filterDraft, status: e.target.value })}>
+            {statusOptions.map(option => <option key={option.id} value={option.id}>{option.label}</option>)}
+          </OwnerSelect></label>
+          <label>Tanggal<OwnerSelect aria-label="Tanggal pesanan" value={filterDraft.date} onChange={e => setFilterDraft({ ...filterDraft, date: e.target.value as typeof dateFilter })}>
+            {Object.entries(orderDates).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </OwnerSelect></label>
+          <label>Urutkan<OwnerSelect aria-label="Urutkan pesanan" value={filterDraft.sort} onChange={e => setFilterDraft({ ...filterDraft, sort: e.target.value as typeof sortBy })}>
+            {Object.entries(orderSorts).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </OwnerSelect></label>
+        </div>
+        <footer className="owner-dialog-actions">
+          <button type="button" className="owner-control" onClick={() => setFilterDraft({ search: "id", date: "all", sort: "newest", status: "all" })}>Reset</button>
+          <button type="button" className="owner-control owner-control-primary" onClick={() => {
+            setSearchCategory(filterDraft.search); setDateFilter(filterDraft.date); setSortBy(filterDraft.sort);
+            setActiveSubTab(filterDraft.status); setFilterDraft(null);
+          }}>Terapkan</button>
+        </footer>
+      </OwnerDialog>}
     </div>
   );
 }

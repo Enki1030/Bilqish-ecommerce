@@ -96,7 +96,7 @@ const { transparent = false } = Astro.props;
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
           </button>
           <div class="h-8 w-8 bg-bone border border-line rounded-full overflow-hidden flex-shrink-0 cursor-pointer">
-            <img id="user-avatar" src="https://ui-avatars.com/api/?name=User&background=random" alt="Profile" class="w-full h-full object-cover">
+            <span id="user-avatar" class="w-full h-full object-cover flex items-center justify-center bg-ink text-xs text-ivory" aria-hidden="true">U</span>
           </div>
           <button id="logout-btn" class="text-[11px] font-semibold text-ink/50 hover:text-ink uppercase tracking-wider transition-colors cursor-pointer">
             Keluar
@@ -127,7 +127,7 @@ const { transparent = false } = Astro.props;
     {/* Profile Box Inside Drawer */}
     <div id="drawer-user-profile" class="hidden items-center gap-3.5 bg-white border border-line p-4">
       <div class="h-10 w-10 bg-bone border border-line rounded-full overflow-hidden flex-shrink-0">
-        <img id="drawer-user-avatar" src="https://ui-avatars.com/api/?name=User&background=random" alt="Profile" class="w-full h-full object-cover">
+        <span id="drawer-user-avatar" class="w-full h-full object-cover flex items-center justify-center bg-ink text-sm text-ivory" aria-hidden="true">U</span>
       </div>
       <div class="min-w-0 flex-1">
         <p id="drawer-user-email" class="text-[13px] text-ink truncate">user@email.com</p>
@@ -190,7 +190,7 @@ const { transparent = false } = Astro.props;
   // Desktop Auth Elements
   const loginLink = document.getElementById('login-link');
   const userMenu = document.getElementById('user-menu');
-  const userAvatar = document.getElementById('user-avatar') as HTMLImageElement;
+  const userAvatar = document.getElementById('user-avatar');
   const logoutBtn = document.getElementById('logout-btn');
 
   // Mobile Auth Elements
@@ -198,7 +198,7 @@ const { transparent = false } = Astro.props;
   const mobileLogoutBtn = document.getElementById('mobile-logout-btn');
   const drawerUserProfile = document.getElementById('drawer-user-profile');
   const drawerGuestLogin = document.getElementById('drawer-guest-login');
-  const drawerUserAvatar = document.getElementById('drawer-user-avatar') as HTMLImageElement;
+  const drawerUserAvatar = document.getElementById('drawer-user-avatar');
   const drawerUserEmail = document.getElementById('drawer-user-email');
 
   function addReturnPathToLoginLinks() {
@@ -215,7 +215,7 @@ const { transparent = false } = Astro.props;
     if (session) {
       // Logged in State
       const email = session.user.email || 'User';
-      const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(email)}&background=1A1A1A&color=fff`;
+      const initial = Array.from(email.trim())[0]?.toUpperCase() || 'U';
 
       // Desktop
       if (loginLink) loginLink.classList.add('hidden');
@@ -223,7 +223,7 @@ const { transparent = false } = Astro.props;
         userMenu.classList.remove('hidden');
         userMenu.classList.add('flex');
       }
-      if (userAvatar) userAvatar.src = avatarUrl;
+      if (userAvatar) userAvatar.textContent = initial;
 
       // Mobile Navbar: Show clean Logout button
       if (mobileLoginLink) mobileLoginLink.classList.add('hidden');
@@ -235,7 +235,7 @@ const { transparent = false } = Astro.props;
         drawerUserProfile.classList.remove('hidden');
         drawerUserProfile.classList.add('flex');
       }
-      if (drawerUserAvatar) drawerUserAvatar.src = avatarUrl;
+      if (drawerUserAvatar) drawerUserAvatar.textContent = initial;
       if (drawerUserEmail) drawerUserEmail.textContent = email;
 
     } else {

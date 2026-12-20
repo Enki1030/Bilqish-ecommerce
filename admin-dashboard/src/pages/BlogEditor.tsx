@@ -1,3 +1,7 @@
+import { PhotoDrop, PhotoProgressCard } from '../components/OwnerPhoto';
+import type { PhotoProgress } from '../components/OwnerPhoto';
+import { useOwnerFeedback } from '../components/OwnerFeedback';
+import { OwnerSelect } from '../components/OwnerSelect';
 import { useEffect, useState, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { 
@@ -12,59 +16,19 @@ import ImageExtension from '@tiptap/extension-image';
 import LinkExtension from '@tiptap/extension-link';
 import UnderlineExtension from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
+import { OwnerDialog } from '../components/OwnerDialog';
 import { supabase } from '../lib/supabase';
+import { convertToWebP, imageInputError } from '../lib/productImage';
+import { canonicalBlogMedia, previewBlogMedia, uploadBlogMedia, usePrivateBlogMedia } from '../lib/stagingBlogMedia';
 
-// Convert any image to lightweight WebP
-async function convertToWebP(file: File, quality = 0.85): Promise<File> {
-  if (file.type === 'image/svg+xml' || file.type === 'image/webp') {
-    return file;
-  }
-
-  return new Promise((resolve) => {
-    const img = new Image();
-    const reader = new FileReader();
-
-    reader.onload = (e) => {
-      img.src = e.target?.result as string;
-    };
-
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(
-          (blob) => {
-            if (blob) {
-              const convertedName = file.name.replace(/\.[^/.]+$/, '') + '.webp';
-              const webpFile = new File([blob], convertedName, {
-                type: 'image/webp',
-                lastModified: Date.now(),
-              });
-              resolve(webpFile);
-            } else {
-              resolve(file);
-            }
-          },
-          'image/webp',
-          quality
-        );
-      } else {
-        resolve(file);
-      }
-    };
-
-    reader.onerror = () => resolve(file);
-    reader.readAsDataURL(file);
-  });
-}
 
 export default function BlogEditor() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const feedback = useOwnerFeedback();
+  const uploadBusy = useRef(false);
+  const mediaPreviews = useRef(new Map<string,string>());
+  const [photoProgress, setPhotoProgress] = useState<PhotoProgress | null>(null);
   const inlineImageInputRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(false);
@@ -75,13 +39,15 @@ export default function BlogEditor() {
   const [title, setTitle] = useState('');
   const [slug, setSlug] = useState('');
   const [excerpt, setExcerpt] = useState('');
+  const [metaTitle, setMetaTitle] = useState('');
+  const [metaDescription, setMetaDescription] = useState('');
   const [coverImage, setCoverImage] = useState('');
   const [category, setCategory] = useState('Tips & Perawatan');
   const [authorName, setAuthorName] = useState('Tim Pengrajin Ballqish');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [status, setStatus] = useState<'Draft' | 'Published'>('Published');
   const [readTimeMinutes, setReadTimeMinutes] = useState(3);
   const [featuredProductIds, setFeaturedProductIds] = useState<string[]>([]);
-  const [uploadingCover, setUploadingCover] = useState(false);
 
   // TipTap Editor Setup
   const editor = useEditor({
@@ -100,7 +66,7 @@ export default function BlogEditor() {
         },
         blockquote: {
           HTMLAttributes: {
-            class: 'border-l-4 border-[#5c1616] pl-4 py-2 my-4 italic bg-[#faf9f6] text-gray-700 rounded-r-lg'
+            class: 'border-l-4 border-[#2850BF] pl-4 py-2 my-4 italic bg-[#faf9f6] text-gray-700 rounded-r-lg'
           }
         }
       }),
@@ -113,7 +79,7 @@ export default function BlogEditor() {
       LinkExtension.configure({
         openOnClick: false,
         HTMLAttributes: {
-          class: 'text-[#5c1616] underline font-semibold cursor-pointer'
+          class: 'text-[#2850BF] underline font-semibold cursor-pointer'
         }
       }),
       Placeholder.configure({
@@ -138,7 +104,7 @@ export default function BlogEditor() {
   }, [id]);
 
   const fetchProducts = async () => {
-    const { data } = await supabase.from('products').select('id, name, price, image');
+    const { data } = await supabase.from('products').select('id, name, price, image_url');
     if (data) setProducts(data);
   };
 
@@ -154,7 +120,21 @@ export default function BlogEditor() {
       setTitle(data.title || '');
       setSlug(data.slug || '');
       setExcerpt(data.excerpt || '');
-      setCoverImage(data.cover_image || '');
+      setMetaTitle(data.meta_title || '');
+      setMetaDescription(data.meta_description || '');
+      let cover = data.cover_image || '';
+      let body = data.content || '';
+      if (usePrivateBlogMedia) {
+        try {
+          [cover,body] = await Promise.all([
+            previewBlogMedia(cover,mediaPreviews.current),
+            previewBlogMedia(body,mediaPreviews.current),
+          ]);
+        } catch {
+          void feedback.alert('Sebagian pratinjau gambar privat tidak dapat dimuat.');
+        }
+      }
+      setCoverImage(cover);
       setCategory(data.category || 'Tips & Perawatan');
       setAuthorName(data.author_name || 'Tim Pengrajin Ballqish');
       setStatus(data.status || 'Published');
@@ -162,7 +142,7 @@ export default function BlogEditor() {
       setFeaturedProductIds(data.featured_product_ids || []);
       
       if (editor) {
-        editor.commands.setContent(data.content || '');
+        editor.commands.setContent(body);
       }
     }
     setLoading(false);
@@ -182,39 +162,32 @@ export default function BlogEditor() {
 
   // Upload Image to Supabase Storage ('product-image') as WebP
   const handleUploadImage = async (file: File): Promise<string | null> => {
+    if (uploadBusy.current) return null;
+    uploadBusy.current = true;
+    setPhotoProgress({ title: "Menyiapkan foto", detail: file.name });
     try {
-      const webpFile = await convertToWebP(file);
-      const fileName = `blog-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.webp`;
-      const filePath = `blog/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('product-image')
-        .upload(filePath, webpFile, { 
-          contentType: 'image/webp',
-          cacheControl: '3600', 
-          upsert: true 
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('product-image')
-        .getPublicUrl(filePath);
-
-      return publicUrl;
-    } catch (err: any) {
-      alert(`Gagal upload gambar: ${err.message}`);
+      const webpFile = await convertToWebP(file).catch(() => null);
+      if (!webpFile) { void feedback.alert(imageInputError, "Foto tidak dapat dipakai"); return null; }
+      setPhotoProgress({ title: "Mengunggah foto", detail: file.name });
+      if (usePrivateBlogMedia) return await uploadBlogMedia(webpFile,mediaPreviews.current);
+      const storage = supabase.storage.from("product-image");
+      const filePath = "blog/blog-" + crypto.randomUUID() + ".webp";
+      const { error } = await storage.upload(filePath, webpFile, { contentType: "image/webp", cacheControl: "3600", upsert: true });
+      if (error) throw error;
+      return storage.getPublicUrl(filePath).data.publicUrl;
+    } catch {
+      void feedback.alert("Periksa koneksi dan akses admin.", "Foto gagal diunggah");
       return null;
+    } finally {
+      uploadBusy.current = false;
+      setPhotoProgress(null);
     }
   };
 
-  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleCoverUpload = async ([file]: File[]) => {
     if (!file) return;
-    setUploadingCover(true);
     const url = await handleUploadImage(file);
     if (url) setCoverImage(url);
-    setUploadingCover(false);
   };
 
   const handleInlineImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -281,10 +254,10 @@ export default function BlogEditor() {
   // Save Article
   const handleSave = async (publishStatus: 'Draft' | 'Published') => {
     if (!title.trim()) {
-      alert('Mohon isi judul artikel');
+      void feedback.alert('Isi judul sebelum menyimpan artikel.');
       return;
     }
-    if (!editor) return;
+    if (!editor || uploadBusy.current || saving) return;
 
     setSaving(true);
 
@@ -293,17 +266,24 @@ export default function BlogEditor() {
       const uniqueSlug = await resolveUniqueSlug(slug || title, id);
       setSlug(uniqueSlug);
 
-      const contentHtml = editor.getHTML();
+      const contentHtml = usePrivateBlogMedia ? canonicalBlogMedia(editor.getHTML(),mediaPreviews.current) : editor.getHTML();
+      const cover = usePrivateBlogMedia ? canonicalBlogMedia(coverImage,mediaPreviews.current) : coverImage;
+      if (usePrivateBlogMedia && [contentHtml,cover].some(value=>value.includes('/storage/v1/object/sign/article-drafts/'))) {
+        void feedback.alert('Unggah ulang media privat dari editor agar tautan pratinjau tidak disimpan.');
+        setSaving(false);
+        return;
+      }
 
       const payload: any = {
         title: title.trim(),
         slug: uniqueSlug,
         excerpt: excerpt.trim(),
         content: contentHtml,
-        cover_image: coverImage,
+        cover_image: cover,
         category,
         author_name: authorName,
         status: publishStatus,
+        ...(usePrivateBlogMedia && {meta_title:metaTitle.trim() || null,meta_description:metaDescription.trim() || null}),
         read_time_minutes: readTimeMinutes,
         featured_product_ids: featuredProductIds,
         updated_at: new Date().toISOString()
@@ -323,11 +303,10 @@ export default function BlogEditor() {
       }
 
       setSaving(false);
-      alert(publishStatus === 'Published' ? 'Artikel berhasil diterbitkan!' : 'Draf artikel berhasil disimpan!');
+      await feedback.alert(publishStatus === 'Published' ? 'Artikel berhasil diterbitkan.' : 'Draf artikel berhasil disimpan.', 'Artikel tersimpan');
       navigate('/blog');
-    } catch (err: any) {
-      console.error('Save Article Error:', err);
-      alert(`Gagal menyimpan artikel: ${err.message || 'Terjadi kesalahan sistem'}`);
+    } catch {
+      void feedback.alert('Periksa isian artikel dan coba lagi.', 'Artikel gagal disimpan');
       setSaving(false);
     }
   };
@@ -343,53 +322,160 @@ export default function BlogEditor() {
   if (loading) {
     return (
       <div className="text-center py-24 text-gray-400 space-y-2">
-        <div className="w-8 h-8 border-2 border-[#5c1616] border-t-transparent rounded-full animate-spin mx-auto"></div>
+        <div className="w-8 h-8 border-2 border-[#2850BF] border-t-transparent rounded-full animate-spin mx-auto"></div>
         <p className="text-xs">Memuat editor...</p>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6 pb-20 w-full">
-      
-      {/* Top Bar Navigation & Actions */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-4 rounded-xl border border-gray-200 shadow-2xs sticky top-4 z-30">
-        <button
-          type="button"
-          onClick={() => navigate('/blog')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-gray-900 transition-colors cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-          <span>Kembali ke Daftar</span>
-        </button>
+  const settingsPanel = <>
 
-        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
-          <button
-            type="button"
-            onClick={() => handleSave('Draft')}
-            disabled={saving}
-            className="px-4 py-2 border border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
-          >
-            Simpan Draf
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSave('Published')}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 bg-[#5c1616] hover:bg-[#400f0f] text-white px-5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            <Save size={15} />
-            <span>{saving ? 'Menyimpan...' : 'Terbitkan Artikel'}</span>
-          </button>
+          {/* Cover Image Upload Box */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
+            <label className="block text-xs font-semibold text-gray-800">
+              Gambar Cover Utama (WebP)
+            </label>
+
+            {coverImage && <div className="owner-photo-preview">
+              <img src={coverImage} alt="Pratinjau cover artikel" />
+              <button type="button" className="owner-control" onClick={() => setCoverImage("")}>Hapus cover</button>
+            </div>}
+            <PhotoDrop title="Tarik atau pilih foto cover" detail="JPG, PNG, atau WebP. Maksimal 10 MB."
+              busy={Boolean(photoProgress)} onFiles={files => void handleCoverUpload(files)} />
+            {settingsOpen && photoProgress && <PhotoProgressCard progress={photoProgress} />}
+            <input
+              type="url"
+              value={coverImage}
+              onChange={e => setCoverImage(e.target.value)}
+              placeholder="Atau tempel URL gambar..."
+              className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none"
+            />
+          </div>
+
+          {/* Publishing Meta Settings */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <h3 className="text-xs font-semibold text-gray-900 border-b border-gray-100 pb-2">
+              Pengaturan Publikasi
+            </h3>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-700 mb-1">Kategori</label>
+              <OwnerSelect aria-label="Kategori artikel"
+                value={category}
+                onChange={e => setCategory(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#2850BF] bg-white cursor-pointer"
+              >
+                {categories.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </OwnerSelect>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-700 mb-1">Nama Penulis</label>
+              <input
+                type="text"
+                value={authorName}
+                onChange={e => setAuthorName(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#2850BF]"
+                placeholder="Contoh: Master Pengrajin Ballqish"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-gray-700 mb-1">Estimasi Waktu Baca</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max="60"
+                  value={readTimeMinutes}
+                  onChange={e => setReadTimeMinutes(parseInt(e.target.value) || 1)}
+                  className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#2850BF]"
+                />
+                <span className="text-xs text-gray-500">Menit</span>
+              </div>
+            </div>
+            {usePrivateBlogMedia && (
+              <fieldset className="space-y-3 border-t border-gray-100 pt-3">
+                <legend className="text-xs font-semibold">SEO</legend>
+                <label className="block text-xs">Judul SEO
+                  <input className="owner-control mt-1 w-full" value={metaTitle} maxLength={60}
+                    onChange={event=>setMetaTitle(event.target.value)} placeholder="Gunakan judul artikel" />
+                </label>
+                <label className="block text-xs">Deskripsi SEO
+                  <textarea className="owner-control mt-1 w-full" value={metaDescription} maxLength={160} rows={3}
+                    onChange={event=>setMetaDescription(event.target.value)} placeholder="Gunakan ringkasan artikel" />
+                </label>
+              </fieldset>
+            )}
+          </div>
+
+          {/* Content-to-Commerce: Featured Products */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+              <div>
+                <span className="text-[10px] font-bold text-[#2850BF]">Produk terkait</span>
+                <h3 className="text-xs font-semibold text-gray-900">Sepatu yang tampil di artikel</h3>
+              </div>
+              <Sparkles size={16} className="text-[#2850BF]" />
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto no-scrollbar pt-1">
+              {products.map(prod => {
+                const isSelected = featuredProductIds.includes(prod.id);
+  return (
+                  <div
+                    key={prod.id}
+                    onClick={() => toggleProductSelect(prod.id)}
+                    className={`flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer ${
+                      isSelected ? 'border-[#2850BF] bg-rose-50/50' : 'border-gray-200 hover:border-gray-300 bg-white'
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => {}}
+                      className="rounded border-gray-300 text-[#2850BF] focus:ring-[#2850BF] w-4 h-4 cursor-pointer"
+                    />
+                    {prod.image_url
+                      ? <img src={prod.image_url} alt="" className="w-9 h-9 object-contain bg-gray-50 rounded" />
+                      : <span aria-hidden="true" className="w-9 h-9 shrink-0 bg-gray-50 rounded" />}
+                    <div className="min-w-0 flex-1 text-xs">
+                      <p className="font-semibold text-gray-900 truncate">{prod.name}</p>
+                      <p className="text-[10px] text-gray-500 font-bold">Rp {prod.price?.toLocaleString('id-ID')}</p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+  </>;
+
+  return (
+    <div className="owner-page space-y-6 pb-20 w-full">
+      
+      <div className="blog-editor-toolbar">
+        <div className="owner-list-actions">
+          <button type="button" className="owner-control" onClick={() => navigate("/blog")}><ArrowLeft size={16} />Kembali</button>
+          <span className="owner-status" data-tone={id && status === "Published" ? "green" : "amber"}>{id && status === "Published" ? "Terbit" : "Draf"}</span>
+        </div>
+        <div className="owner-list-actions">
+          <button type="button" className="owner-control" onClick={() => void handleSave("Draft")} disabled={saving || Boolean(photoProgress)}>Simpan draf</button>
+          <button type="button" className="owner-control owner-control-primary" onClick={() => void handleSave("Published")} disabled={saving}>{saving ? "Menyimpan…" : "Terbitkan"}</button>
         </div>
       </div>
-
+      <div className="blog-editor-settings-trigger owner-list-actions">
+        <button type="button" className="owner-control" onClick={() => setSettingsOpen(true)}>Pengaturan artikel</button>
+        <span className="ledger-note">{featuredProductIds.length} produk terkait</span>
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
         
         {/* LEFT / MAIN COLUMN: Expansive Document Canvas */}
         <div className="lg:col-span-8 xl:col-span-9 space-y-6">
           
-          <div className="bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-xs space-y-6">
+          <div className="blog-editor-paper bg-white p-6 sm:p-10 rounded-2xl border border-gray-200 shadow-xs space-y-6">
             
             {/* Title Input (Medium/Notion Style) */}
             <div>
@@ -397,10 +483,10 @@ export default function BlogEditor() {
                 type="text"
                 value={title}
                 onChange={e => handleTitleChange(e.target.value)}
-                placeholder="Judul Artikel..."
-                className="w-full text-2xl sm:text-3xl font-bold font-heading text-gray-900 placeholder-gray-300 focus:outline-none border-b border-transparent focus:border-gray-200 pb-2"
+                placeholder="Judul artikel"
+                className="w-full text-2xl sm:text-3xl font-semibold text-gray-900 placeholder-gray-300 focus:outline-none border-b border-transparent focus:border-gray-200 pb-2"
               />
-              <div className="flex items-center gap-2 mt-2 text-xs text-gray-400 font-mono">
+              <div className="flex items-center gap-2 mt-2 text-xs text-gray-500">
                 <span>Slug URL:</span>
                 <input
                   type="text"
@@ -414,21 +500,21 @@ export default function BlogEditor() {
 
             {/* Excerpt / Summary Textarea */}
             <div>
-              <label className="block text-[11px] font-heading font-bold text-gray-700 uppercase tracking-wide mb-1">
-                Ringkasan Artikel (Excerpt & Meta SEO)
+              <label className="block text-[11px] font-medium text-gray-700 mb-1">
+                Ringkasan artikel
               </label>
               <textarea
                 value={excerpt}
                 onChange={e => setExcerpt(e.target.value)}
                 rows={2}
                 placeholder="Tulis ringkasan singkat 1-2 kalimat untuk preview di Google dan kartu blog..."
-                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#5c1616]"
+                className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-[#2850BF]"
               />
             </div>
 
             {/* TIPTAP WYSIWYG TOOLBAR */}
             {editor && (
-              <div className="border border-gray-200 rounded-xl p-1.5 bg-gray-50/90 flex flex-wrap items-center gap-1 sticky top-20 z-20 shadow-2xs">
+              <div className="border border-gray-200 rounded-xl p-1.5 bg-gray-50/90 flex flex-wrap items-center gap-1">
                 
                 {/* Heading Options */}
                 <button
@@ -537,7 +623,7 @@ export default function BlogEditor() {
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold text-gray-700 hover:bg-gray-200 cursor-pointer"
                   title="Sisipkan Foto"
                 >
-                  <ImageIcon size={15} className="text-[#5c1616]" />
+                  <ImageIcon size={15} className="text-[#2850BF]" />
                   <span>+ Foto</span>
                 </button>
                 <input
@@ -654,7 +740,7 @@ export default function BlogEditor() {
               }}
               onDrop={handleEditorDrop} 
               onDragOver={e => e.preventDefault()}
-              className="min-h-[500px] border border-dashed border-gray-200 rounded-xl p-4 sm:p-8 focus-within:border-[#5c1616] transition-colors bg-white cursor-text tiptap-article-wrapper flex flex-col"
+              className="min-h-[500px] border border-dashed border-gray-200 rounded-xl p-4 sm:p-8 focus-within:border-[#2850BF] transition-colors bg-white cursor-text tiptap-article-wrapper flex flex-col"
             >
               <EditorContent editor={editor} className="prose max-w-none focus:outline-none flex-1 min-h-[460px]" />
             </div>
@@ -664,142 +750,13 @@ export default function BlogEditor() {
         </div>
 
         {/* RIGHT COLUMN: Settings, Cover, & Product Promotion */}
-        <div className="lg:col-span-4 xl:col-span-3 space-y-6">
-          
-          {/* Cover Image Upload Box */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
-            <label className="block text-xs font-heading font-bold text-gray-800 uppercase tracking-wide">
-              Gambar Cover Utama (WebP)
-            </label>
-            
-            {coverImage ? (
-              <div className="relative rounded-xl overflow-hidden border border-gray-200 h-44 bg-gray-100 group">
-                <img src={coverImage} alt="Cover" className="w-full h-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setCoverImage('')}
-                  className="absolute top-2 right-2 bg-red-600 text-white p-1 rounded-md text-xs opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                >
-                  Ganti
-                </button>
-              </div>
-            ) : (
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-gray-300 hover:border-[#5c1616] rounded-xl p-6 text-center cursor-pointer bg-gray-50/50 hover:bg-rose-50/30 transition-colors"
-              >
-                <Upload size={24} className="mx-auto text-gray-400 mb-2" />
-                <p className="text-xs font-semibold text-gray-700">
-                  {uploadingCover ? 'Mengunggah & Mengonversi...' : 'Upload Foto Cover'}
-                </p>
-                <p className="text-[10px] text-gray-400 mt-1">Otomatis dioptimasi menjadi WebP</p>
-              </div>
-            )}
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              onChange={handleCoverUpload} 
-              accept="image/*" 
-              className="hidden" 
-            />
-
-            <input
-              type="url"
-              value={coverImage}
-              onChange={e => setCoverImage(e.target.value)}
-              placeholder="Atau tempel URL gambar..."
-              className="w-full text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none"
-            />
-          </div>
-
-          {/* Publishing Meta Settings */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
-            <h3 className="text-xs font-heading font-bold text-gray-900 uppercase tracking-wider border-b border-gray-100 pb-2">
-              Pengaturan Publikasi
-            </h3>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-1">Kategori</label>
-              <select
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#5c1616] bg-white cursor-pointer"
-              >
-                {categories.map(c => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-1">Nama Penulis</label>
-              <input
-                type="text"
-                value={authorName}
-                onChange={e => setAuthorName(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#5c1616]"
-                placeholder="Contoh: Master Pengrajin Ballqish"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-gray-700 uppercase tracking-wide mb-1">Estimasi Waktu Baca</label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min="1"
-                  max="60"
-                  value={readTimeMinutes}
-                  onChange={e => setReadTimeMinutes(parseInt(e.target.value) || 1)}
-                  className="w-20 border border-gray-200 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-[#5c1616]"
-                />
-                <span className="text-xs text-gray-500">Menit</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Content-to-Commerce: Featured Products */}
-          <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
-              <div>
-                <span className="text-[10px] font-bold text-[#5c1616] uppercase tracking-wider">Content to Commerce</span>
-                <h3 className="text-xs font-heading font-bold text-gray-900">Promosikan Sepatu di Artikel</h3>
-              </div>
-              <Sparkles size={16} className="text-[#5c1616]" />
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto no-scrollbar pt-1">
-              {products.map(prod => {
-                const isSelected = featuredProductIds.includes(prod.id);
-                return (
-                  <div
-                    key={prod.id}
-                    onClick={() => toggleProductSelect(prod.id)}
-                    className={`flex items-center gap-2.5 p-2 rounded-xl border transition-all cursor-pointer ${
-                      isSelected ? 'border-[#5c1616] bg-rose-50/50' : 'border-gray-200 hover:border-gray-300 bg-white'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => {}}
-                      className="rounded border-gray-300 text-[#5c1616] focus:ring-[#5c1616] w-4 h-4 cursor-pointer"
-                    />
-                    <img src={prod.image} alt={prod.name} className="w-9 h-9 object-contain bg-gray-50 rounded" />
-                    <div className="min-w-0 flex-1 text-xs">
-                      <p className="font-semibold text-gray-900 truncate">{prod.name}</p>
-                      <p className="text-[10px] text-gray-500 font-bold">Rp {prod.price?.toLocaleString('id-ID')}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-        </div>
+        {!settingsOpen && <aside className="blog-editor-settings-desktop lg:col-span-4 xl:col-span-3 space-y-4">{settingsPanel}</aside>}
+        {settingsOpen && <OwnerDialog title="Pengaturan artikel" onClose={() => setSettingsOpen(false)}><div className="space-y-3">{settingsPanel}</div></OwnerDialog>}
 
       </div>
 
+      {!settingsOpen && photoProgress && <div className="owner-upload-floating"><PhotoProgressCard progress={photoProgress} /></div>}
+      {feedback.dialog}
       {/* Editor ProseMirror Styling */}
       <style>{`
         .tiptap-article-wrapper {
@@ -852,7 +809,7 @@ export default function BlogEditor() {
           margin-bottom: 0.35rem;
         }
         .tiptap-article-wrapper .ProseMirror blockquote {
-          border-left: 4px solid #5c1616 !important;
+          border-left: 4px solid #2850BF !important;
           padding-left: 1rem !important;
           font-style: italic !important;
           color: #4b5563 !important;

@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { supabase } from '../../lib/supabase';
-import { sanitizeArticleHtml } from '../../lib/sanitize';
+import { isStaging, supabase, usesBallqishSchema } from '../../lib/supabase';
+import { articleImageUrl, sanitizeArticleHtml, storefrontOrigin, storefrontPath } from '../../lib/sanitizeArticle';
 
 export async function getStaticPaths() {
   const { data: articles } = await supabase
@@ -24,6 +24,7 @@ const { data: article } = await supabase
   .single();
 
 if (!article) {
+  if (isStaging) return new Response('Artikel tidak ditemukan.', {status:404});
   return Astro.redirect('/blog');
 }
 
@@ -32,7 +33,7 @@ let featuredProducts = [];
 if (article.featured_product_ids && article.featured_product_ids.length > 0) {
   const { data: prods } = await supabase
     .from('products')
-    .select('*')
+    .select(usesBallqishSchema ? 'id,name,price,image_url,category,model' : '*')
     .in('id', article.featured_product_ids);
   featuredProducts = prods || [];
 }
@@ -45,23 +46,27 @@ const { data: otherArticles } = await supabase
   .neq('slug', slug)
   .limit(3);
 
-const currentUrl = `https://ballqish-ecommerce.pages.dev/blog/${article.slug}`;
+const configuredOrigin = isStaging ? process.env.BALLQISH_STAGING_STOREFRONT_ORIGIN : import.meta.env.PUBLIC_STOREFRONT_ORIGIN;
+const shareOrigin = storefrontOrigin(configuredOrigin || '', isStaging) ??
+  (isStaging ? storefrontOrigin(Astro.url.origin, true) : undefined) ?? 'https://ballqish-ecommerce.pages.dev';
+const currentUrl = new URL(storefrontPath('blog', article.slug), shareOrigin).href;
+const coverImage = articleImageUrl(article.cover_image);
 ---
 
 <Layout 
-  title={`${article.title} - Jurnal Ballqish`} 
-  description={article.excerpt || article.meta_description || 'Baca artikel lengkap di Jurnal Ballqish Shoes.'}
+  title={`${article.meta_title || article.title} - Jurnal Ballqish`}
+  description={article.meta_description || article.excerpt || 'Baca artikel lengkap di Jurnal Ballqish Shoes.'}
 >
 <div data-theme="editorial" theme-ui class="bg-ivory min-h-screen py-12 md:py-20">
     <div class="max-w-[780px] mx-auto px-6 md:px-10">
 
       {/* Back Navigation — kembali ke beranda di ujung kiri */}
-      <div class="flex items-center justify-between pb-5 mb-14 border-b border-line">
-        <a href="/" class="home-back-btn inline-flex items-center gap-2.5 border border-ink/25 px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.2em] text-ink transition-colors duration-300 hover:bg-ink hover:text-ivory"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg> Kembali ke Beranda</a>
-        <a href="/blog" class="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-ink/60 hover:text-oxblood transition-colors">
-          Kembali ke Jurnal <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+      <nav aria-label="Navigasi artikel" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-5 mb-14 border-b border-line">
+        <a href="/" class="home-back-btn inline-flex min-h-11 items-center gap-2.5 whitespace-nowrap border border-ink/25 px-3 py-2 text-[11px] font-medium uppercase tracking-[0.12em] text-ink transition-colors duration-300 hover:bg-ink hover:text-ivory"><svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg> Beranda</a>
+        <a href="/blog" class="inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-1 text-[11px] uppercase tracking-[0.12em] text-ink/60 hover:text-oxblood transition-colors">
+          Jurnal <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
         </a>
-      </div>
+      </nav>
 
       {/* ============ PROFIL PENULIS (di atas judul & sub judul) ============ */}
       <div class="flex items-center gap-4 mb-12">
@@ -95,10 +100,10 @@ const currentUrl = `https://ballqish-ecommerce.pages.dev/blog/${article.slug}`;
       </header>
 
       {/* ============ GAMBAR — natural, tanpa rounded & tanpa shadow ============ */}
-      {article.cover_image && (
+      {coverImage && (
         <figure class="mb-14">
           <img
-            src={article.cover_image}
+            src={coverImage}
             alt={article.title}
             class="w-full h-auto"
           />
@@ -180,8 +185,8 @@ const currentUrl = `https://ballqish-ecommerce.pages.dev/blog/${article.slug}`;
           </h3>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-10">
             {otherArticles.map(other => (
-              <a href={`/blog/${other.slug}`} class="group relative block overflow-hidden bg-bone aspect-[4/5]">
-                <img src={other.cover_image} alt={other.title} class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105" />
+              <a href={storefrontPath('blog', other.slug)} class="group relative block overflow-hidden bg-bone aspect-[4/5]">
+                {articleImageUrl(other.cover_image) && <img src={articleImageUrl(other.cover_image)} alt={other.title} class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105" />}
                 <div class="absolute inset-0 bg-gradient-to-t from-ink/92 via-ink/45 to-transparent"></div>
                 <div class="absolute inset-x-0 bottom-0 p-5">
                   <span class="block text-[10px] uppercase tracking-[0.25em] text-brass mb-2.5">{other.category}</span>
