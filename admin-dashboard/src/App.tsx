@@ -1,12 +1,14 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from './lib/supabase';
 import type { Session } from '@supabase/supabase-js';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
+import Analytics from './pages/Analytics';
 import Products from './pages/Products';
 import Login from './pages/Login';
 import Orders from './pages/Orders';
+import Marketplace from './pages/Marketplace';
 import Notifications from './pages/Notifications';
 import { Loader2, ShieldAlert, LogOut, RefreshCw } from 'lucide-react';
 
@@ -18,8 +20,10 @@ function App() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [adminCheckError, setAdminCheckError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const adminCheckVersion = useRef(0);
 
   const checkAdminStatus = useCallback(async (currentSession: Session | null) => {
+    const version = ++adminCheckVersion.current;
     if (!currentSession) {
       setIsAdmin(null);
       setAdminCheckError(null);
@@ -30,37 +34,42 @@ function App() {
     setIsLoading(true);
     try {
       const { data, error } = await supabase.rpc('is_admin');
-      if (error) {
-        console.error('is_admin RPC error:', error);
-        setIsAdmin(false);
-        setAdminCheckError(error.message || 'RPC is_admin gagal dijalankan.');
-      } else {
-        setIsAdmin(Boolean(data));
-        setAdminCheckError(null);
-      }
-    } catch (err: any) {
-      console.error('is_admin check error:', err);
+      if (version !== adminCheckVersion.current) return;
+      if (error) throw error;
+      setIsAdmin(data === true);
+      setAdminCheckError(null);
+    } catch {
+      if (version !== adminCheckVersion.current) return;
       setIsAdmin(false);
-      setAdminCheckError(err?.message || 'Gagal memverifikasi status admin.');
+      setAdminCheckError('Hak akses admin gagal diverifikasi. Periksa koneksi dan coba lagi.');
     } finally {
-      setIsLoading(false);
+      if (version === adminCheckVersion.current) setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      checkAdminStatus(session);
-    });
-
+    let queued: ReturnType<typeof setTimeout>;
+    let previousToken: string | null | undefined;
+    const invalidateAdminCheck = () => { ++adminCheckVersion.current; };
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      const token = session?.access_token ?? null;
+      if (previousToken === token) return;
+      previousToken = token;
+      invalidateAdminCheck();
+      clearTimeout(queued);
+      setIsLoading(true);
       setSession(session);
-      checkAdminStatus(session);
+      // Run the Supabase RPC after the auth state callback returns.
+      queued = setTimeout(() => void checkAdminStatus(session), 0);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      invalidateAdminCheck();
+      clearTimeout(queued);
+      subscription.unsubscribe();
+    };
   }, [checkAdminStatus]);
 
   const handleLogout = async () => {
@@ -96,11 +105,7 @@ function App() {
 
           {adminCheckError && (
             <div className="text-left bg-amber-50 border border-amber-200 rounded-xl p-4 text-xs text-amber-800 space-y-1">
-              <p className="font-semibold">Informasi Sistem:</p>
               <p>{adminCheckError}</p>
-              <p className="text-amber-700 pt-1">
-                Pastikan file <code className="bg-amber-100 px-1 py-0.5 rounded">sql/admin-products-setup.sql</code> sudah dijalankan di Supabase dan email admin sudah dimasukkan ke tabel <code className="bg-amber-100 px-1 py-0.5 rounded">admin_emails</code>.
-              </p>
             </div>
           )}
 
@@ -133,8 +138,10 @@ function App() {
         <Route path="/" element={session && isAdmin ? <Layout /> : <Navigate to="/login" replace />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="analytics" element={<Analytics />} />
           <Route path="products" element={<Products />} />
           <Route path="orders" element={<Orders />} />
+          <Route path="marketplace" element={<Marketplace />} />
           <Route path="blog" element={<BlogList />} />
           <Route path="blog/new" element={<BlogEditor />} />
           <Route path="blog/edit/:id" element={<BlogEditor />} />

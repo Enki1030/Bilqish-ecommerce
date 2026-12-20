@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { supabase } from '../../lib/supabase';
+import { articleImageUrl, storefrontPath } from '../../lib/sanitizeArticle';
 
 // Fetch published articles
 const { data: rawArticles } = await supabase
@@ -9,7 +10,7 @@ const { data: rawArticles } = await supabase
   .eq('status', 'Published')
   .order('published_at', { ascending: false });
 
-const articles = rawArticles || [];
+const articles = (rawArticles || []).map(article => ({ ...article, cover_image: articleImageUrl(article.cover_image) }));
 // 3 artikel teratas ditampilkan lebih besar, sisanya jadi kumpulan kartu kecil.
 // Level ini murni untuk tampilan — query & urutan data tidak diubah.
 const featuredArticles = articles.slice(0, 3);
@@ -71,33 +72,25 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
       <div id="featured-article-card" class="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-10 mb-24">
         {featuredArticles.map((article) => (
           <a
-            href={`/blog/${article.slug}`}
-            class="article-item group relative block overflow-hidden bg-bone aspect-[3/4]"
+            href={storefrontPath('blog', article.slug)}
+            class="article-item group flex flex-col overflow-hidden bg-ink"
             data-category={article.category}
             data-title={article.title.toLowerCase()}
           >
-            {article.cover_image ? (
-              <img
-                src={article.cover_image}
-                alt={article.title}
-                class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
-              />
-            ) : (
-              <div class="absolute inset-0 flex items-center justify-center">
-                <span class="text-[10px] uppercase tracking-[0.25em] text-ink/40">Visual Cover</span>
-              </div>
-            )}
+            <div class="relative aspect-[4/3] bg-bone">
+              {article.cover_image && (
+                <img src={article.cover_image} alt={article.title} class="absolute inset-0 h-full w-full object-contain" />
+              )}
+            </div>
 
-            <div class="absolute inset-0 bg-gradient-to-t from-ink/92 via-ink/45 to-transparent"></div>
-
-            <div class="absolute inset-x-0 bottom-0 p-6">
+            <div class="flex flex-1 flex-col items-start p-6">
               <span class="block text-[10px] uppercase tracking-[0.25em] text-brass mb-3">
                 {article.category}
               </span>
               <h2 class="text-[26px] md:text-[28px] font-normal text-ivory leading-snug line-clamp-3">
                 {article.title}
               </h2>
-              <span class="inline-flex items-center gap-2 mt-4 text-[10px] uppercase tracking-[0.25em] text-ivory/80 transition-colors duration-300 group-hover:text-ivory">
+              <span class="inline-flex items-center gap-2 mt-auto pt-4 text-[10px] uppercase tracking-[0.25em] text-ivory/80 transition-colors duration-300 group-hover:text-ivory">
                 Baca Artikel
                 <svg class="w-3 h-3 transition-transform duration-300 group-hover:translate-x-1" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
               </span>
@@ -120,7 +113,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
           <div id="articles-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
             {restArticles.map((article) => (
               <a
-                href={`/blog/${article.slug}`}
+                href={storefrontPath('blog', article.slug)}
                 class="article-item group block"
                 data-category={article.category}
                 data-title={article.title.toLowerCase()}
@@ -130,7 +123,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
                     <img
                       src={article.cover_image}
                       alt={article.title}
-                      class="absolute inset-0 w-full h-full object-cover transition-transform duration-[1200ms] ease-out group-hover:scale-105"
+                      class="absolute inset-0 w-full h-full object-contain"
                     />
                   ) : (
                     <div class="absolute inset-0 flex items-center justify-center">

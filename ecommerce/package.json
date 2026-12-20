@@ -7,7 +7,11 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "checkout:sandbox": "powershell -NoProfile -File scripts/run-midtrans-staging.ps1 -Dev -Storefront -Manual -Channel qris",
+    "checkout:demo": "powershell -NoProfile -File scripts/run-midtrans-demo.ps1",
     "build": "astro build",
+    "build:live": "node scripts/build-live.mjs",
+    "serve:live": "node dist/server/entry.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -20,7 +24,11 @@
     "@supabase/supabase-js": "^2.110.7",
     "@tailwindcss/vite": "^4.3.3",
     "astro": "^7.1.1",
+    "sanitize-html": "^2.18.2",
     "sharp": "^0.35.0",
     "tailwindcss": "^4.3.3"
+  },
+  "devDependencies": {
+    "@types/sanitize-html": "^2.16.2"
   }
 }

@@ -64,7 +64,7 @@
     <div id="address-form-view" class="hidden space-y-6 bg-white border border-line p-5 sm:p-7">
 
       <div class="flex items-center justify-between border-b border-line pb-4">
-        <h3 class="text-[10px] uppercase tracking-[0.3em] text-ink font-semibold">Pinpoint Lokasi &amp; Detail</h3>
+        <h3 id="address-form-title" class="text-[10px] uppercase tracking-[0.3em] text-ink font-semibold">Tambah alamat</h3>
         <button id="btn-cancel-add-address" class="text-[10px] uppercase tracking-[0.2em] text-ink/45 hover:text-oxblood transition-colors cursor-pointer">
           &larr; Kembali
         </button>
@@ -174,6 +174,10 @@
             <label for="addr-province" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Provinsi</label>
             <input type="text" id="addr-province" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Jawa Barat" />
           </div>
+          <div>
+            <label for="addr-postal" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Kode pos</label>
+            <input type="text" id="addr-postal" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="40123" />
+          </div>
         </div>
 
         <div>
@@ -220,26 +224,45 @@
   const searchInput = document.getElementById('map-search-input') as HTMLInputElement;
   const searchResults = document.getElementById('map-search-results');
   const clearSearchBtn = document.getElementById('btn-clear-search');
+  const postalInput = document.getElementById('addr-postal') as HTMLInputElement;
+  type CheckoutAddressForm = { action: 'add'; firstAddress: boolean } | { action: 'edit'; address: any };
+  let checkoutForm: CheckoutAddressForm | undefined;
 
   // Open & Close Modal
-  export function openAddressModal() {
+  export async function openAddressModal(options?: CheckoutAddressForm) {
+    if (!currentUser) await initAuth();
     if (!currentUser) {
       window.location.href = '/login';
       return;
     }
     modalOverlay?.classList.remove('hidden');
     addressModal?.classList.remove('translate-x-full');
-    loadAddresses();
+    checkoutForm = options;
+    if (options) {
+      showForm(options.action === 'edit' ? options.address : null);
+      if (options.action === 'edit') {
+        postalInput.focus({ preventScroll: true });
+        postalInput.scrollIntoView({ block: 'center' });
+        postalInput.select();
+      }
+    } else {
+      showList();
+      loadAddresses();
+    }
   }
 
   export function closeAddressModal() {
+    checkoutForm = undefined;
     modalOverlay?.classList.add('hidden');
     addressModal?.classList.add('translate-x-full');
   }
 
   closeBtn?.addEventListener('click', closeAddressModal);
   showAddBtn?.addEventListener('click', () => showForm());
-  cancelAddBtn?.addEventListener('click', () => showList());
+  cancelAddBtn?.addEventListener('click', () => {
+    if (checkoutForm) closeAddressModal();
+    else showList();
+  });
 
   // View 1 Quick Search Trigger (Desktop & Mobile)
   const view1Input = document.getElementById('view1-quick-search') as HTMLInputElement;
@@ -269,6 +292,8 @@
   function showForm(editItem: any = null) {
     listView?.classList.add('hidden');
     formView?.classList.remove('hidden');
+    document.getElementById('address-form-title')!.textContent = editItem ? 'Edit alamat' : 'Tambah alamat';
+    postalInput.required = Boolean(checkoutForm);
 
     if (editItem) {
       (document.getElementById('addr-id') as HTMLInputElement).value = editItem.id;
@@ -278,6 +303,7 @@
       (document.getElementById('addr-full') as HTMLTextAreaElement).value = editItem.full_address;
       (document.getElementById('addr-city') as HTMLInputElement).value = editItem.city || '';
       (document.getElementById('addr-province') as HTMLInputElement).value = editItem.province || '';
+      (document.getElementById('addr-postal') as HTMLInputElement).value = editItem.postal_code || '';
       (document.getElementById('addr-notes') as HTMLInputElement).value = editItem.benchmark_notes || '';
       (document.getElementById('addr-is-default') as HTMLInputElement).checked = !!editItem.is_default;
       (document.getElementById('addr-lat') as HTMLInputElement).value = editItem.latitude || '';
@@ -290,7 +316,7 @@
       (document.getElementById('addr-label') as HTMLInputElement).value = 'Rumah';
       updateLabelButtons('Rumah');
       initMap(-6.2088, 106.8456);
-      detectLocation();
+      if (!checkoutForm) detectLocation();
     }
   }
 
@@ -605,6 +631,7 @@
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: false });
 
+    if (!error) userAddresses = data ?? [];
     if (error || !data || data.length === 0) {
       cardsContainer.innerHTML = `
         <div class="bg-white border border-line px-8 py-12 text-center space-y-4">
@@ -748,24 +775,30 @@
     const full_address = (document.getElementById('addr-full') as HTMLTextAreaElement).value;
     const city = (document.getElementById('addr-city') as HTMLInputElement).value;
     const province = (document.getElementById('addr-province') as HTMLInputElement).value;
+    const postal = document.getElementById('addr-postal') as HTMLInputElement;
+    const postal_code = postal.value.trim() || null;
+    if (postal_code && !/^\d{5}$/.test(postal_code)) {
+      postal.reportValidity();
+      return;
+    }
     const benchmark_notes = (document.getElementById('addr-notes') as HTMLInputElement).value;
     let is_default = (document.getElementById('addr-is-default') as HTMLInputElement).checked;
     const latStr = (document.getElementById('addr-lat') as HTMLInputElement).value;
     const lngStr = (document.getElementById('addr-lng') as HTMLInputElement).value;
 
     // First address is automatically default if none exists
-    if (!id && userAddresses.length === 0) {
+    if (!id && (checkoutForm?.action === 'add' ? checkoutForm.firstAddress : userAddresses.length === 0)) {
       is_default = true;
     }
 
-    const payload: any = {
-      user_id: currentUser.id,
+    const payload = {
       label_name,
       recipient_name,
       recipient_phone,
       full_address,
       city,
       province,
+      postal_code,
       benchmark_notes,
       is_default,
       latitude: latStr ? parseFloat(latStr) : null,
@@ -773,23 +806,33 @@
     };
 
     // Strictly ensure only one default address
-    if (is_default) {
-      await supabase.from('user_addresses').update({ is_default: false }).eq('user_id', currentUser.id);
+    const fromCheckout = Boolean(checkoutForm);
+    const save = id
+      ? supabase.from('user_addresses').update(payload).eq('id', id)
+      : supabase.from('user_addresses').insert({ ...payload, user_id: currentUser.id });
+    const { data: saved, error } = await save.select('id').single();
+    if (error || !saved) {
+      (window as any).showToast?.('Alamat gagal disimpan. Coba lagi.', 'error');
+      return;
     }
-
-    if (id) {
-      await supabase.from('user_addresses').update(payload).eq('id', id);
-    } else {
-      await supabase.from('user_addresses').insert([payload]);
+    if (is_default) {
+      const { error: defaultError } = await supabase.from('user_addresses').update({ is_default: false })
+        .eq('user_id', currentUser.id).neq('id', saved.id).eq('is_default', true);
+      if (defaultError) (window as any).showToast?.('Alamat tersimpan. Alamat utama lainnya belum dapat diperbarui.', 'error');
     }
 
     if ((window as any).showToast) {
       (window as any).showToast('Alamat berhasil disimpan!', 'success');
     }
 
-    window.dispatchEvent(new CustomEvent('addressBookUpdated'));
-    showList();
-    loadAddresses();
+    window.dispatchEvent(new CustomEvent('addressBookUpdated', {
+      detail: fromCheckout ? { selectedId: saved.id } : undefined,
+    }));
+    if (fromCheckout) closeAddressModal();
+    else {
+      showList();
+      loadAddresses();
+    }
   });
 
   // Auth & Session Check

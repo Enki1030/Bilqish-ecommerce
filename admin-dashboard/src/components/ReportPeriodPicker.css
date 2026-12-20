@@ -1,0 +1,59 @@
+.report-period { position: relative; }
+.report-period-trigger { width: 226px; min-height: 44px; justify-content: space-between; text-align: left; }
+.report-period-menu, .report-period-calendar {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  background: #fff;
+  border: 1px solid #e3e6ec;
+  border-radius: 12px;
+  color: #1d1d1f;
+}
+.report-period-menu { width: 272px; padding: 10px 8px 8px; }
+.report-period-menu p { margin: 0 6px 8px; font-size: 12px; color: #60636c; }
+.report-period-menu button { width: 100%; min-height: 40px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; border-radius: 8px; text-align: left; font-size: 14px; }
+.report-period-menu button:hover, .report-period-menu button[aria-pressed=true] { background: #eaf0fc; color: #284db5; }
+.report-period-menu button[aria-pressed=true], .report-period-custom { font-weight: 600; }
+.report-period-menu button.report-period-custom { position: relative; margin-top: 9px; color: #284db5; }
+.report-period-custom::before { content: ''; position: absolute; inset: -5px 4px auto; border-top: 1px solid #e3e6ec; }
+.report-period-calendar { width: 388px; max-width: calc(100vw - 32px); padding: 16px; }
+.report-period-calendar h2 { margin: 0 0 14px; font-size: 18px; font-weight: 600; line-height: 25px; }
+.report-period-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.report-period-inputs label { min-width: 0; display: grid; gap: 5px; font-size: 12px; color: #60636c; }
+.report-period-inputs input { width: 100%; min-height: 44px; color: #1d1d1f; }
+.report-period-inputs input[data-active=true] { border-color: #284db5; }
+.report-period-inputs input:focus-visible { outline: none; box-shadow: inset 0 0 0 1px #284db5; }
+.report-period-month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px; }
+.report-period-month > button { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.report-period-month > .report-period-month-label { width: 164px; padding: 0 12px; justify-content: space-between; }
+.report-period-month-fields { display: flex; min-width: 0; gap: 6px; }
+.report-period-month-fields .owner-control { min-height: 44px; font-size: 13px; padding-inline: 8px; }
+.report-period-month-fields input { width: 60px; }
+.report-period-grid { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); width: min(100%,336px); margin-inline: auto; }
+.report-period-weekday { text-align: center; font-size: 11px; color: #60636c; line-height: 24px; }
+.report-period-day { position: relative; min-height: 34px; text-align: center; font-size: 13px; }
+.report-period-day[data-range=true] { background: #eaf0fc; }
+.report-period-day[aria-pressed=true] { border-radius: 8px; background: #284db5; color: #fff; font-weight: 600; }
+.report-period-day:not(:disabled):hover { outline: 1px solid #284db5; outline-offset: -1px; border-radius: 8px; }
+.report-period-day:disabled { color: #6e6e73; }
+.report-period button:focus-visible { outline: 2px solid #284db5; outline-offset: 2px; }
+.report-period-footer { border-top: 1px solid #e3e6ec; margin-top: 10px; padding-top: 8px; display: flex; justify-content: flex-end; gap: 8px; }
+.report-period-footer button { min-height: 44px; min-width: 76px; justify-content: center; }
+.report-period-footer button[type=submit] { min-width: 112px; }
+.report-period-error { color: #a11f31; font-size: 12px; margin-top: 8px; }
+.report-period-grabber, .report-period-scrim { display: none; }
+@media (min-width: 601px) and (max-width: 1023px) { .report-period-trigger { width: 188px; } }
+@media (max-width: 600px) {
+  .owner-list-actions .report-period .report-period-trigger { width: 192px; max-width: 100%; }
+  .report-period-menu { right: auto; left: 0; width: min(260px, calc(100vw - 32px)); }
+  .report-period-menu button { min-height: 44px; }
+  .report-period-scrim { display: block; position: fixed; inset: 0; z-index: 100; background: #14192326; }
+  .report-period-calendar { position: fixed; inset: auto 0 0; width: 100%; max-width: none; z-index: 101; border-radius: 18px 18px 0 0; max-height: calc(100dvh - 12px); overflow-y: auto; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .report-period-grabber { display: block; width: 36px; height: 4px; border-radius: 2px; margin: -7px auto 10px; background: #cdd2db; }
+  .report-period-day { min-height: 44px; }
+  .report-period-grid { width: min(100%, 322px); }
+  .report-period-footer { justify-content: stretch; }
+  .report-period-footer button:first-child { width: 32%; }
+  .report-period-footer button[type=submit] { flex: 1; }
+}

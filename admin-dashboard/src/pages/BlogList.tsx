@@ -1,16 +1,16 @@
+import { useOwnerFeedback } from '../components/OwnerFeedback';
+import { OwnerSelect } from '../components/OwnerSelect';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  Plus, Search, Edit3, Trash2, Eye, ExternalLink, 
-  FileText, CheckCircle2, Clock, Globe, ArrowUpDown
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Edit3, ExternalLink, Eye, FileText, MoreHorizontal, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { OwnerDialog } from '../components/OwnerDialog';
 import { supabase } from '../lib/supabase';
+import { previewBlogMedia, usePrivateBlogMedia } from '../lib/stagingBlogMedia';
 
 interface Article {
   id: string;
   title: string;
   slug: string;
-  excerpt: string;
   category: string;
   author_name: string;
   status: 'Draft' | 'Published';
@@ -21,280 +21,194 @@ interface Article {
   created_at: string;
 }
 
+const statuses = [
+  { value: 'all', title: 'Semua' },
+  { value: 'Published', title: 'Terbit' },
+  { value: 'Draft', title: 'Draf' },
+] as const;
+const categories = ['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Behind the Scenes'];
+const sortLabels = { newest: 'Terbaru', oldest: 'Terlama', views: 'Paling banyak dibaca' };
+const defaultFilters = { category: 'all', sort: 'newest' as keyof typeof sortLabels };
+const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
+const number = new Intl.NumberFormat('id-ID');
+
+function displayDate(value: string) {
+  const date = new Date(value);
+  return value && Number.isFinite(date.getTime()) ? dateFormatter.format(date) : '—';
+}
+
+function ArticleCover({ url, status }: { url: string; status: Article['status'] }) {
+  const [preview, setPreview] = useState('');
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setPreview('');
+    setFailed(false);
+    if (url && status === 'Draft' && usePrivateBlogMedia) {
+      void previewBlogMedia(url, new Map()).then(result => {
+        if (active) setPreview(result);
+      }).catch(() => { if (active) setFailed(true); });
+    }
+    return () => { active = false; };
+  }, [url, status]);
+  const source = status === 'Draft' && usePrivateBlogMedia ? preview : url;
+  return <span className="blog-cover">{source && !failed
+    ? <img src={source} alt="" loading="lazy" onError={() => setFailed(true)} />
+    : <FileText size={18} />}</span>;
+}
+
 export default function BlogList() {
   const navigate = useNavigate();
+  const feedback = useOwnerFeedback();
   const [articles, setArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Semua');
-  const [selectedStatus, setSelectedStatus] = useState('Semua');
-
-  useEffect(() => {
-    fetchArticles();
-  }, []);
+  const [filters, setFilters] = useState(defaultFilters);
+  const [filterDraft, setFilterDraft] = useState<typeof defaultFilters | null>(null);
+  const [selectedStatus, setSelectedStatus] = useState<(typeof statuses)[number]['value']>('all');
+  const [actionArticle, setActionArticle] = useState<Article | null>(null);
+  const [pending, setPending] = useState(false);
 
   const fetchArticles = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('articles')
-      .select('*')
-      .order('created_at', { ascending: false });
-
-    if (!error && data) {
-      setArticles(data);
-    }
+    setFailed(false);
+    const { data, error } = await supabase.from('articles').select('*').order('created_at', { ascending: false });
+    if (error) setFailed(true);
+    else setArticles(data ?? []);
     setLoading(false);
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!confirm(`Hapus artikel "${title}"?`)) return;
-    const { error } = await supabase.from('articles').delete().eq('id', id);
-    if (!error) {
-      setArticles(prev => prev.filter(a => a.id !== id));
-    }
+  useEffect(() => { void fetchArticles(); }, []);
+
+  const deleteArticle = async (article: Article) => {
+    if (!(await feedback.confirm('Hapus artikel "' + article.title + '"?', 'Hapus artikel?', 'Hapus artikel'))) return;
+    setPending(true);
+    setActionError('');
+    const { error } = await supabase.from('articles').delete().eq('id', article.id);
+    if (error) setActionError('Artikel gagal dihapus. Coba lagi.');
+    else setArticles(previous => previous.filter(item => item.id !== article.id));
+    setActionArticle(null);
+    setPending(false);
   };
 
-  const handleToggleStatus = async (article: Article) => {
-    const newStatus = article.status === 'Published' ? 'Draft' : 'Published';
-    const { error } = await supabase
-      .from('articles')
-      .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq('id', article.id);
-
-    if (!error) {
-      setArticles(prev => prev.map(a => a.id === article.id ? { ...a, status: newStatus } : a));
-    }
+  const toggleStatus = async (article: Article) => {
+    const nextStatus = article.status === 'Published' ? 'Draft' : 'Published';
+    if (!(await feedback.confirm(nextStatus === 'Published' ? 'Artikel akan tampil di toko.' : 'Artikel akan kembali ke daftar draf.', 'Ubah status artikel?', 'Lanjutkan'))) return;
+    setPending(true);
+    setActionError('');
+    const { error } = await supabase.from('articles').update({ status: nextStatus, updated_at: new Date().toISOString() }).eq('id', article.id);
+    if (error) setActionError('Status artikel gagal diubah. Coba lagi.');
+    else setArticles(previous => previous.map(item => item.id === article.id ? { ...item, status: nextStatus } : item));
+    setActionArticle(null);
+    setPending(false);
   };
 
-  const filteredArticles = articles.filter(a => {
-    const matchesSearch = !search || 
-      a.title.toLowerCase().includes(search.toLowerCase()) || 
-      a.slug.toLowerCase().includes(search.toLowerCase());
-    const matchesCat = selectedCategory === 'Semua' || a.category === selectedCategory;
-    const matchesStatus = selectedStatus === 'Semua' || a.status === selectedStatus;
-    return matchesSearch && matchesCat && matchesStatus;
-  });
-
-  const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Behind the Scenes'];
+  const query = search.trim().toLowerCase();
+  const matches = articles.filter(article =>
+    (article.title.toLowerCase().includes(query) || (article.slug ?? '').toLowerCase().includes(query))
+    && (filters.category === 'all' || filters.category === article.category));
+  const filtered = matches.filter(article => selectedStatus === 'all' || selectedStatus === article.status);
+  if (filters.sort === 'oldest') filtered.reverse();
+  if (filters.sort === 'views') filtered.sort((a, b) => (b.views_count ?? 0) - (a.views_count ?? 0));
+  const categoryOptions = [...new Set([...categories, ...articles.map(article => article.category).filter(Boolean)])];
+  const resetFilters = () => { setSearch(''); setFilters(defaultFilters); setSelectedStatus('all'); };
+  const categorySelect = (values: typeof defaultFilters, update: (values: typeof defaultFilters) => void) =>
+    <OwnerSelect className="owner-control" aria-label="Kategori artikel" value={values.category} onChange={e => update({ ...values, category: e.target.value })}>
+      <option value="all">Semua kategori</option>{categoryOptions.map(category => <option key={category}>{category}</option>)}
+    </OwnerSelect>;
+  const sortSelect = (values: typeof defaultFilters, update: (values: typeof defaultFilters) => void) =>
+    <OwnerSelect className="owner-control" aria-label="Urutkan artikel" value={values.sort} onChange={e => update({ ...values, sort: e.target.value as keyof typeof sortLabels })}>
+      {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+    </OwnerSelect>;
 
   return (
-    <div className="space-y-6">
-      
-      {/* Header & Stats */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Manajemen Blog & Artikel</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Kelola konten edukasi, SEO, dan cerita pengrajin Ballqish</p>
+    <div className="owner-page owner-blog space-y-4">
+      <header className="owner-list-heading">
+        <div>{import.meta.env.VITE_DATA_SIMULATION === "1" && <p className="ledger-note mb-1">Data contoh</p>}<h1>Blog &amp; Artikel</h1><p className="owner-subtitle">Kelola artikel dan cerita pengrajin Ballqish.</p></div>
+        <div className="owner-list-actions">
+          <Link to="/blog/new" className="owner-control owner-control-primary"><Plus size={16} />Tulis artikel</Link>
         </div>
-        <button
-          onClick={() => navigate('/blog/new')}
-          className="inline-flex items-center gap-2 bg-[#5c1616] hover:bg-[#400f0f] text-white px-4 py-2.5 rounded-xl font-medium text-xs uppercase tracking-wider transition-colors shadow-xs cursor-pointer"
-        >
-          <Plus size={16} />
-          <span>Tulis Artikel Baru</span>
-        </button>
-      </div>
+      </header>
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs space-y-1">
-          <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Artikel</span>
-          <p className="text-xl font-bold text-gray-900">{articles.length}</p>
+      <div className="owner-list-toolbar">
+        <div className="owner-list-tabs" role="group" aria-label="Status artikel">
+          {statuses.map(status => <button type="button" key={status.value} aria-pressed={selectedStatus === status.value}
+            onClick={() => setSelectedStatus(status.value)}>
+            {status.title}<span>{matches.filter(article => status.value === 'all' || status.value === article.status).length}</span>
+          </button>)}
         </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs space-y-1">
-          <span className="text-[11px] font-semibold text-emerald-600 uppercase tracking-wider">Terbit (Published)</span>
-          <p className="text-xl font-bold text-emerald-700">{articles.filter(a => a.status === 'Published').length}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs space-y-1">
-          <span className="text-[11px] font-semibold text-amber-600 uppercase tracking-wider">Draf (Draft)</span>
-          <p className="text-xl font-bold text-amber-700">{articles.filter(a => a.status === 'Draft').length}</p>
-        </div>
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs space-y-1">
-          <span className="text-[11px] font-semibold text-rose-800 uppercase tracking-wider">Total Pembaca</span>
-          <p className="text-xl font-bold text-[#5c1616]">
-            {articles.reduce((sum, a) => sum + (a.views_count || 0), 0).toLocaleString('id-ID')}
-          </p>
+        <div className="owner-list-filter-row">
+          <label className="owner-search"><Search size={16} /><input type="search" value={search} onChange={event => setSearch(event.target.value)}
+            aria-label="Cari judul atau slug" placeholder="Cari judul atau slug" /></label>
+          <div className="catalog-filter-wide owner-list-actions">{categorySelect(filters, setFilters)}{sortSelect(filters, setFilters)}</div>
+          <button type="button" className="owner-control catalog-filter-mobile" onClick={() => setFilterDraft(filters)}><SlidersHorizontal size={16} />Filter</button>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-3">
-        <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-          {/* Search Input */}
-          <div className="relative w-full sm:w-64">
-            <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-            <input
-              type="text"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Cari judul artikel..."
-              className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:border-[#5c1616]"
-            />
-          </div>
-
-          {/* Category Dropdown */}
-          <select
-            value={selectedCategory}
-            onChange={e => setSelectedCategory(e.target.value)}
-            className="w-full sm:w-auto border border-gray-200 rounded-lg px-3 py-2 text-xs text-gray-700 focus:outline-none focus:border-[#5c1616] bg-white cursor-pointer"
-          >
-            {categories.map(cat => (
-              <option key={cat} value={cat}>{cat}</option>
-            ))}
-          </select>
+      {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
+      {loading ? <p className="owner-empty" role="status">Memuat artikel…</p> : failed ? (
+        <div className="owner-empty"><h2>Artikel gagal dimuat</h2><button type="button" className="owner-control" onClick={() => void fetchArticles()}>Muat ulang</button></div>
+      ) : filtered.length === 0 ? (
+        <div className="owner-empty">
+          <span className="owner-empty-icon">{articles.length ? <Search size={19} /> : <FileText size={19} />}</span>
+          <h2>{articles.length ? 'Artikel tidak ditemukan' : 'Belum ada artikel'}</h2>
+          <p>{articles.length ? 'Coba kata kunci lain, ubah status, atau reset filter.' : 'Tulis artikel pertama untuk mulai.'}</p>
+          {articles.length ? <button type="button" className="owner-control owner-control-primary" onClick={resetFilters}>Reset filter</button>
+            : <Link to="/blog/new" className="owner-control owner-control-primary"><Plus size={16} />Tulis artikel</Link>}
         </div>
-
-        {/* Status Filter Tabs */}
-        <div className="flex items-center gap-1.5 w-full md:w-auto overflow-x-auto">
-          {['Semua', 'Published', 'Draft'].map(status => (
-            <button
-              key={status}
-              onClick={() => setSelectedStatus(status)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
-                selectedStatus === status 
-                  ? 'bg-[#5c1616] text-white shadow-2xs' 
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              {status}
-            </button>
-          ))}
+      ) : (
+        <div className="owner-blog-results">
+          <table className="owner-blog-index" aria-label="Daftar artikel" role="table">
+            <thead><tr><th scope="col">Artikel</th><th scope="col">Kategori</th><th scope="col">Penulis</th><th scope="col">Status</th><th scope="col">Pembaca</th><th scope="col">Terbit</th><th scope="col">Aksi</th></tr></thead>
+            <tbody>{filtered.map(article => (
+              <tr key={article.id}>
+                <td className="blog-index-title"><Link className="blog-title-link" to={'/blog/edit/' + article.id}>
+                  <ArticleCover key={`${article.status}:${article.cover_image}`} url={article.cover_image} status={article.status} />
+                  <span className="min-w-0"><strong>{article.title}</strong><span className="blog-timing">{number.format(article.read_time_minutes || 3)} menit baca</span></span>
+                </Link></td>
+                <td className="blog-index-category">{article.category || '—'}<span className="blog-tablet-author">{article.author_name || 'Tim Ballqish'}</span></td>
+                <td className="blog-index-author">{article.author_name || 'Tim Ballqish'}</td>
+                <td className="blog-index-status"><span className="owner-status" data-tone={article.status === 'Published' ? 'green' : 'amber'}>{article.status === 'Published' ? 'Terbit' : 'Draf'}</span>
+                  <span className="blog-mobile-timing">{article.published_at && displayDate(article.published_at) + " · "}{number.format(article.read_time_minutes || 3)} menit baca</span>
+                </td>
+                <td className="blog-index-views">{number.format(article.views_count || 0)}<span className="blog-mobile-meta"> pembaca</span></td>
+                <td className="blog-index-date">{displayDate(article.published_at)}</td>
+                <td className="blog-index-actions"><div className="owner-list-actions">
+                  {article.status === "Published" && <a className="owner-control owner-icon-control blog-wide-action" aria-label={"Lihat " + article.title + " di toko"}
+                    href={"https://ballqish-ecommerce.pages.dev/blog/" + article.slug} target="_blank" rel="noopener noreferrer"><Eye size={15} /></a>}
+                  <Link className="owner-control owner-icon-control blog-wide-action" to={'/blog/edit/' + article.id} aria-label={'Edit ' + article.title}><Edit3 size={15} /></Link>
+                  <button type="button" className="owner-control owner-icon-control" aria-label={'Aksi ' + article.title} onClick={() => setActionArticle(article)}><MoreHorizontal size={18} /></button>
+                </div></td>
+              </tr>
+            ))}</tbody>
+          </table>
+          <div className="owner-list-meta">{filtered.length} artikel ditampilkan</div>
         </div>
-      </div>
+      )}
 
-      {/* Article Table */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-2xs overflow-hidden">
-        {loading ? (
-          <div className="text-center py-16 text-gray-400 space-y-2">
-            <div className="w-6 h-6 border-2 border-[#5c1616] border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="text-xs">Memuat artikel...</p>
-          </div>
-        ) : filteredArticles.length === 0 ? (
-          <div className="text-center py-16 space-y-3">
-            <FileText size={40} className="mx-auto text-gray-300" />
-            <h3 className="text-sm font-semibold text-gray-800">Belum ada artikel ditemukan</h3>
-            <p className="text-xs text-gray-500 max-w-sm mx-auto">
-              Mulai tulis artikel edukasi pertama Anda untuk meningkatkan SEO dan kepercayaan pelanggan.
-            </p>
-            <button
-              onClick={() => navigate('/blog/new')}
-              className="bg-[#5c1616] text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-[#400f0f] transition-colors cursor-pointer"
-            >
-              + Buat Artikel Sekarang
-            </button>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-gray-50 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-200">
-                <tr>
-                  <th className="px-5 py-3.5">Artikel</th>
-                  <th className="px-5 py-3.5">Kategori</th>
-                  <th className="px-5 py-3.5">Penulis</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5">Pembaca</th>
-                  <th className="px-5 py-3.5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 font-sans">
-                {filteredArticles.map(article => (
-                  <tr key={article.id} className="hover:bg-gray-50/70 transition-colors">
-                    
-                    {/* Cover + Title */}
-                    <td className="px-5 py-4">
-                      <div className="flex items-center gap-3.5 min-w-[280px]">
-                        <img 
-                          src={article.cover_image || 'https://images.unsplash.com/photo-1543163521-1bf539c55dd2?auto=format&fit=crop&w=200&q=80'} 
-                          alt="" 
-                          className="w-14 h-14 object-cover rounded-lg border border-gray-200 bg-gray-100 flex-shrink-0"
-                        />
-                        <div className="space-y-1">
-                          <p className="font-bold text-gray-900 line-clamp-1 hover:text-[#5c1616] cursor-pointer" onClick={() => navigate(`/blog/edit/${article.id}`)}>
-                            {article.title}
-                          </p>
-                          <p className="text-[11px] text-gray-400 font-mono line-clamp-1">/{article.slug}</p>
-                          <span className="text-[10px] text-gray-400 inline-flex items-center gap-1">
-                            <Clock size={11} /> {article.read_time_minutes || 3} mnt baca
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Category */}
-                    <td className="px-5 py-4">
-                      <span className="inline-block bg-rose-50 text-[#5c1616] font-semibold text-[11px] px-2.5 py-0.5 rounded-full border border-rose-200">
-                        {article.category}
-                      </span>
-                    </td>
-
-                    {/* Author */}
-                    <td className="px-5 py-4 font-medium text-gray-700">
-                      {article.author_name || 'Tim Ballqish'}
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="px-5 py-4">
-                      <button
-                        onClick={() => handleToggleStatus(article)}
-                        title="Klik untuk ubah status"
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors ${
-                          article.status === 'Published'
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100'
-                        }`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${article.status === 'Published' ? 'bg-emerald-600' : 'bg-amber-600'}`} />
-                        {article.status}
-                      </button>
-                    </td>
-
-                    {/* Views Count */}
-                    <td className="px-5 py-4 text-gray-600 font-medium">
-                      <div className="flex items-center gap-1.5">
-                        <Eye size={14} className="text-gray-400" />
-                        <span>{article.views_count || 0}</span>
-                      </div>
-                    </td>
-
-                    {/* Actions */}
-                    <td className="px-5 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {article.status === 'Published' && (
-                          <a
-                            href={`https://ballqish-ecommerce.pages.dev/blog/${article.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="p-1.5 text-gray-400 hover:text-gray-900 rounded-lg hover:bg-gray-100 transition-colors"
-                            title="Lihat di Toko"
-                          >
-                            <ExternalLink size={16} />
-                          </a>
-                        )}
-                        <button
-                          onClick={() => navigate(`/blog/edit/${article.id}`)}
-                          className="p-1.5 text-gray-500 hover:text-[#5c1616] rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="Edit Artikel"
-                        >
-                          <Edit3 size={16} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(article.id, article.title)}
-                          className="p-1.5 text-gray-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
-                          title="Hapus Artikel"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
+      {feedback.dialog}
+      {filterDraft && <OwnerDialog title="Filter artikel" onClose={() => setFilterDraft(null)}>
+        <div className="owner-filter-fields">
+          <label>Kategori{categorySelect(filterDraft, setFilterDraft)}</label>
+          <label>Urutkan{sortSelect(filterDraft, setFilterDraft)}</label>
+        </div>
+        <footer className="owner-dialog-actions">
+          <button type="button" className="owner-control" onClick={() => setFilterDraft(defaultFilters)}>Reset</button>
+          <button type="button" className="owner-control owner-control-primary" onClick={() => { setFilters(filterDraft); setFilterDraft(null); }}>Terapkan</button>
+        </footer>
+      </OwnerDialog>}
+      {actionArticle && <OwnerDialog title="Aksi artikel" onClose={() => setActionArticle(null)}>
+        <div className="owner-dialog-menu">
+          <button type="button" className="owner-control" onClick={() => navigate('/blog/edit/' + actionArticle.id)}><Edit3 size={16} />Edit artikel</button>
+          {actionArticle.status === 'Published' && <a className="owner-control" target="_blank" rel="noopener noreferrer" href={'https://ballqish-ecommerce.pages.dev/blog/' + actionArticle.slug}><ExternalLink size={16} />Lihat di toko</a>}
+          <button type="button" className="owner-control" disabled={pending} onClick={() => void toggleStatus(actionArticle)}>
+            {actionArticle.status === 'Published' ? 'Jadikan draf' : 'Terbitkan artikel'}
+          </button>
+          <button type="button" className="owner-control text-rose-700" disabled={pending} onClick={() => void deleteArticle(actionArticle)}><Trash2 size={16} />Hapus artikel</button>
+        </div>
+      </OwnerDialog>}
     </div>
   );
 }

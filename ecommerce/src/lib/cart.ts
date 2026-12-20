@@ -1,4 +1,4 @@
-import { supabase } from './supabase';
+import { usesBallqishSchema, supabase } from './supabase';
 
 /**
  * Hybrid cart helper.
@@ -18,6 +18,8 @@ export type CartItem = {
   stitching?: string | null;
   outsole?: string | null;
   insole?: string | null;
+  outsoleId?: string | null;
+  insoleId?: string | null;
   quantity: number;
   [key: string]: unknown;
 };
@@ -31,11 +33,42 @@ type RemoteRow = {
   stitching: string | null;
   outsole: string | null;
   insole: string | null;
+  outsole_id?: string | null;
+  insole_id?: string | null;
   quantity: number;
   products: { name: string | null; image_url: string | null; price: number | null } | null;
 };
 
 const CART_KEY = 'ballqish_cart';
+const CHECKOUT_KEY = 'ballqish_checkout_selection';
+
+type CheckoutSelection =
+  | { source: 'direct'; item: CartItem }
+  | { source: 'cart'; keys: string[] };
+
+export function checkoutUrl(selection: CheckoutSelection): string {
+  sessionStorage.setItem(CHECKOUT_KEY, JSON.stringify(selection));
+  return '/checkout?source=' + selection.source;
+}
+
+export function readCheckoutSelection(source: string | null): CheckoutSelection | null {
+  try {
+    const selection = JSON.parse(sessionStorage.getItem(CHECKOUT_KEY) ?? 'null');
+    if (selection?.source !== source) return null;
+    if (source === 'direct' && selection.item?.id && Number.isSafeInteger(selection.item.quantity) && selection.item.quantity > 0) {
+      return selection;
+    }
+    if (source === 'cart' && Array.isArray(selection.keys) && selection.keys.every((key: unknown) => typeof key === 'string')) {
+      return selection;
+    }
+  } catch {}
+  return null;
+}
+
+export function clearCheckoutSelection(): void {
+  sessionStorage.removeItem(CHECKOUT_KEY);
+}
+
 
 /** Baca cart dari localStorage dengan fallback aman. */
 export function readLocalCart(): CartItem[] {
@@ -103,8 +136,8 @@ export function variantKey(item: CartItem): string {
     dbMode(item.mode),
     item.size || '',
     item.stitching || '',
-    item.outsole || '',
-    item.insole || '',
+    item.outsoleId || item.outsole || '',
+    item.insoleId || item.insole || '',
   ].join('|');
 }
 
@@ -120,6 +153,8 @@ function rowToItem(row: RemoteRow): CartItem {
     stitching: row.stitching,
     outsole: row.outsole,
     insole: row.insole,
+    outsoleId: row.outsole_id,
+    insoleId: row.insole_id,
     quantity: Math.max(1, Number(row.quantity) || 1),
   };
 }
@@ -134,6 +169,7 @@ function itemToRow(item: CartItem, userId: string) {
     stitching: item.stitching || null,
     outsole: item.outsole || null,
     insole: item.insole || null,
+    ...(usesBallqishSchema && { outsole_id:item.outsoleId ?? null,insole_id:item.insoleId ?? null }),
     quantity: Math.max(1, Number(item.quantity) || 1),
   };
 }
@@ -150,6 +186,7 @@ export async function fetchRemoteCart(): Promise<CartItem[]> {
     .from('cart_items')
     .select(
       'id, product_id, variant_key, mode, size, stitching, outsole, insole, quantity, products(name, image_url, price)'
+        + (usesBallqishSchema ? ',outsole_id,insole_id' : '')
     )
     .order('created_at', { ascending: true });
 
@@ -235,13 +272,25 @@ export async function removeRemoteCartItem(item: CartItem): Promise<void> {
   if (error) console.error('Cart item delete failed:', error.message);
 }
 
-/** Kosongkan cart remote setelah checkout berhasil. */
-export async function clearRemoteCart(userId?: string): Promise<void> {
-  const uid = userId || (await getSessionUserId());
-  if (!uid) return;
-
-  const { error } = await supabase.from('cart_items').delete().eq('user_id', uid);
-  if (error) console.error('Cart clear failed:', error.message);
+/** Hanya kurangi jumlah varian yang dibeli dari keranjang. */
+export async function removePurchasedCartItems(purchased: CartItem[]): Promise<void> {
+  const bought = new Map(purchased.map(item => [variantKey(item), item.quantity]));
+  const removed: CartItem[] = [];
+  const updated: CartItem[] = [];
+  const remaining = readLocalCart().flatMap(item => {
+    const quantity = bought.get(variantKey(item));
+    if (!quantity) return [item];
+    if (item.quantity <= quantity) {
+      removed.push(item);
+      return [];
+    }
+    const next = { ...item, quantity: item.quantity - quantity };
+    updated.push(next);
+    return [next];
+  });
+  writeLocalCart(remaining);
+  await Promise.all([...removed.map(removeRemoteCartItem), ...updated.map(syncCartItem)]);
+  window.dispatchEvent(new Event('cartUpdated'));
 }
 
 /**

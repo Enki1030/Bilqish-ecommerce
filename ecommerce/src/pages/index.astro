@@ -5,7 +5,7 @@ import Header from '../components/Header.astro';
 import ProductCard from '../components/ProductCard.astro';
 import Footer from '../components/Footer.astro';
 import AddressModal from '../components/AddressModal.astro';
-import { supabase } from '../lib/supabase';
+import { catalogFields, usesBallqishSchema, supabase } from '../lib/supabase';
 import { products as defaultProducts } from '../data/products';
 import bgPantofel from '../assets/backgroundpantofel.jpg';
 import imgHero from '../assets/Pantofel_heroSection.jpg';
@@ -15,6 +15,8 @@ import imgSol from '../assets/Sollembut.jpg';
 import imgProduksi from '../assets/tahap_produksi.jpg';
 import imgCraft3 from '../assets/Pantofel_3.jpg';
 import imgGrosir from '../assets/grosir2.jpg';
+
+if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
 const whyItems = [
   {
@@ -55,7 +57,7 @@ let latestArticles = [];
 
 try {
   const [prodRes, artRes] = await Promise.all([
-    supabase.from('products').select('*').order('created_at', { ascending: false }),
+    supabase.from('products').select(usesBallqishSchema ? catalogFields : '*').order('created_at', { ascending: false }),
     supabase.from('articles').select('id, title, slug, excerpt, cover_image, created_at').order('created_at', { ascending: false }).limit(3)
   ]);
 
@@ -79,7 +81,7 @@ try {
 // Fallback hanya dipakai kalau Supabase benar-benar gagal.
 // Kalau query berhasil tetapi hasilnya kosong, katalog harus tampil kosong.
 const allProducts = productsFetchFailed
-  ? defaultProducts
+  ? (usesBallqishSchema ? [] : defaultProducts)
   : (productsData || []).map(p => ({
       ...p,
       image: p.image_url || p.image
@@ -118,7 +120,7 @@ const fallbackArticles = [
   }
 ];
 
-const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArticles;
+const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestArticles : fallbackArticles;
 ---
 
 <Layout title="Ballqish - Sepatu Pantofel Pria & Wanita Handmade Sidoarjo | Grosir & Eceran">
@@ -172,7 +174,7 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
             <div class="mt-10 flex flex-wrap items-center gap-6">
               <a
                 href="#collection"
-                class="inline-flex items-center justify-center bg-ivory text-ink md:bg-ink md:text-ivory px-8 py-4 text-[11px] uppercase tracking-[0.3em] transition-colors duration-300 hover:bg-bone hover:text-ink md:hover:bg-oxblood md:hover:text-ivory"
+                class="hero-collection-cta inline-flex items-center justify-center px-8 py-4 text-[11px] uppercase tracking-[0.3em] transition-colors duration-300"
               >
                 Jelajahi Koleksi
               </a>
@@ -731,8 +733,11 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
     <div id="cart-items" class="flex-1 overflow-y-auto p-6 space-y-4 bg-ivory">
     </div>
     <div class="border-t border-line p-6 bg-ivory">
+      <label class="mb-4 flex items-center gap-2 text-sm text-ink">
+        <input id="cart-select-all" type="checkbox" class="size-4 accent-oxblood" /> Pilih semua
+      </label>
       <div class="flex justify-between items-center mb-6">
-        <span class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Total Pembayaran</span>
+        <span class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Subtotal pilihan</span>
         <span id="cart-total" class="text-[20px] font-semibold text-ink">Rp 0</span>
       </div>
       <button id="btn-checkout-wa" class="w-full bg-ink text-ivory text-[11px] uppercase tracking-[0.3em] py-4 hover:bg-oxblood transition-colors cursor-pointer">
@@ -778,6 +783,14 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
   <Footer />
 
   <style>
+    .hero-collection-cta {
+      background-color: #5a1a1c;
+      color: #fff;
+    }
+    .hero-collection-cta:is(:hover, :focus-visible) {
+      background-color: #000;
+      color: #fff;
+    }
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -802,8 +815,8 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
   </style>
 
   <script>
-    import { supabase } from '../lib/supabase';
-    import { mergeRemoteCartIntoLocal, syncCartItem, removeRemoteCartItem, splitUnavailableProducts } from '../lib/cart';
+    import { usesBallqishSchema, supabase } from '../lib/supabase';
+    import { checkoutUrl, mergeRemoteCartIntoLocal, syncCartItem, removeRemoteCartItem, splitUnavailableProducts, variantKey } from '../lib/cart';
     
     document.addEventListener('DOMContentLoaded', () => {
       let cart = [];
@@ -929,20 +942,37 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
         window.dispatchEvent(new Event('favoritesUpdated'));
       }
 
+      const selectedCartKeys = new Set<string>();
+
+      function selectedCartItems() {
+        return cart.filter(item => selectedCartKeys.has(variantKey(item)));
+      }
+
+      function updateCartSelection() {
+        const selected = selectedCartItems();
+        const total = selected.reduce((sum, item) => sum + Number(item.price || 0) * item.quantity, 0);
+        const totalEl = document.getElementById('cart-total');
+        if (totalEl) totalEl.textContent = `Rp ${total.toLocaleString('id-ID')}`;
+        const selectAll = document.getElementById('cart-select-all') as HTMLInputElement | null;
+        if (selectAll) {
+          selectAll.checked = cart.length > 0 && selected.length === cart.length;
+          selectAll.indeterminate = selected.length > 0 && selected.length < cart.length;
+          selectAll.disabled = cart.length === 0;
+        }
+      }
+
       function updateCartUI() {
         const cartCountEl = document.getElementById('cart-count');
-        const cartTotalEl = document.getElementById('cart-total');
         const cartItemsEl = document.getElementById('cart-items');
         
         const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
-        const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
         
         if (cartCountEl) {
           cartCountEl.textContent = totalItems.toString();
           cartCountEl.classList.remove('hidden');
         }
         
-        if (cartTotalEl) cartTotalEl.textContent = `Rp ${totalPrice.toLocaleString('id-ID')}`;
+        updateCartSelection();
         
         if (cartItemsEl) {
           if (cart.length === 0) {
@@ -951,6 +981,9 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
             cartItemsEl.innerHTML = cart.map((item, i) => `
               <div class="bg-white border border-line p-3">
                 <div class="flex items-stretch gap-3">
+                  <input class="cart-item-select mt-1 size-4 shrink-0 accent-oxblood" type="checkbox"
+                    data-index="${i}" aria-label="Pilih ${escapeHtml(item.name)}, ukuran ${escapeHtml(item.size)}"
+                    ${selectedCartKeys.has(variantKey(item)) ? 'checked' : ''} />
                   <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="w-20 h-24 object-cover flex-shrink-0" />
                   <div class="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
@@ -962,7 +995,7 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
                     <div class="flex items-end justify-between gap-3 mt-3">
                       <div class="inline-flex items-center border border-line">
                         <button type="button" class="cart-qty-minus w-7 h-7 flex items-center justify-center text-ink/60 hover:text-oxblood disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" data-index="${i}" ${item.quantity <= 1 ? 'disabled' : ''} aria-label="Kurangi jumlah">&minus;</button>
-                        <span class="w-8 text-center text-[12px] font-semibold text-ink">${item.quantity}</span>
+                        <span class="w-8 text-center text-[12px] font-semibold text-ink">${escapeHtml(item.quantity)}</span>
                         <button type="button" class="cart-qty-plus w-7 h-7 flex items-center justify-center text-ink/60 hover:text-oxblood cursor-pointer" data-index="${i}" aria-label="Tambah jumlah">+</button>
                       </div>
                       <p class="text-[14px] font-semibold text-ink">Rp ${(Number(item.price || 0) * Number(item.quantity || 0)).toLocaleString('id-ID')}</p>
@@ -1035,6 +1068,25 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
 
       // Satu-satunya event delegation untuk tombol +/− dan hapus item.
       // Listener dipasang di luar updateCartUI agar tidak menumpuk setiap render.
+      document.getElementById('cart-items')?.addEventListener('change', (event) => {
+        const input = event.target;
+        if (!(input instanceof HTMLInputElement) || !input.matches('.cart-item-select')) return;
+        const item = cart[Number(input.dataset.index)];
+        if (!item) return;
+        const key = variantKey(item);
+        if (input.checked) selectedCartKeys.add(key);
+        else selectedCartKeys.delete(key);
+        updateCartSelection();
+      });
+
+      document.getElementById('cart-select-all')?.addEventListener('change', (event) => {
+        selectedCartKeys.clear();
+        if ((event.target as HTMLInputElement).checked) {
+          for (const item of cart) selectedCartKeys.add(variantKey(item));
+        }
+        updateCartUI();
+      });
+
       document.getElementById('cart-items')?.addEventListener('click', async (e) => {
         const target = e.target as HTMLElement;
         const minusBtn = target.closest('.cart-qty-minus') as HTMLButtonElement | null;
@@ -1133,34 +1185,37 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
       overlay.addEventListener('click', closeAllModals);
 
       const checkoutBtn = document.getElementById('btn-checkout-wa');
-      checkoutBtn?.addEventListener('click', async () => {
-        if (cart.length === 0) {
-          if (window.showToast) window.showToast('Keranjang masih kosong!', 'error');
+      checkoutBtn?.addEventListener('click', () => {
+        const selected = selectedCartItems();
+        if (!selected.length) {
+          window.showToast?.('Centang produk yang ingin dibeli.', 'info');
           return;
         }
-
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          if (window.showToast) window.showToast('Silakan Masuk/Daftar terlebih dahulu untuk Checkout', 'error');
-          setTimeout(() => window.location.href = '/login', 2000);
-          return;
+        try {
+          window.location.href = checkoutUrl({ source: 'cart', keys: selected.map(variantKey) });
+        } catch {
+          window.showToast?.('Pilihan checkout belum dapat disimpan. Coba kembali.', 'error');
         }
-        
-        window.location.href = '/checkout';
       });
-      
+
       async function loadOrders() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
         
         const { data: orders, error } = await supabase
           .from('orders')
-          .select('*, order_items(*)')
+          .select(usesBallqishSchema
+            ? 'id,status,payment_status,fulfillment_status,tracking_number,created_at,total_amount,order_items(product_image,product_name,size,outsole_model,quantity,price)'
+            : '*, order_items(*)')
           .eq('user_id', session.user.id)
           .order('created_at', { ascending: false });
 
         const ordersContainer = document.getElementById('orders-items');
-        if (!ordersContainer || error) return;
+        if (!ordersContainer) return;
+        if (error || !orders) {
+          ordersContainer.textContent = 'Riwayat pesanan gagal dimuat.';
+          return;
+        }
         
         if (orders.length === 0) {
           ordersContainer.innerHTML = `
@@ -1179,6 +1234,8 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
           if (order.status === 'Dikirim') statusColor = 'bg-oxblood/10 text-oxblood border-oxblood/30';
           if (order.status === 'Selesai') statusColor = 'bg-bone text-ink border-line';
           if (order.status === 'Dibatalkan') statusColor = 'bg-oxblood/5 text-ink/50 border-line';
+          const statusLabel = 'fulfillment_status' in order && order.fulfillment_status === 'ready' && order.payment_status === 'paid'
+            ? 'Baru' : order.status === 'Dikirim' ? 'Pengiriman' : order.status;
 
           return `
             <div class="bg-white border border-line p-5">
@@ -1187,7 +1244,7 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
                   <span class="block text-[10px] uppercase tracking-[0.25em] text-ink/45">Order #${escapeHtml(order.id.slice(0,8))}</span>
                   <h4 class="display-font text-[18px] font-normal text-ink mt-1.5 leading-tight">${new Date(order.created_at).toLocaleDateString('id-ID', {day: 'numeric', month: 'short', year:'numeric'})}</h4>
                 </div>
-                <span class="${statusColor} border text-[10px] uppercase tracking-[0.15em] px-2 py-1 whitespace-nowrap">${escapeHtml(order.status)}</span>
+                <span class="${statusColor} border text-[10px] uppercase tracking-[0.15em] px-2 py-1 whitespace-nowrap">${escapeHtml(statusLabel)}</span>
               </div>
               
               <div class="space-y-3 mt-4 pt-4 border-t border-line">
@@ -1197,7 +1254,7 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
                     <div class="flex-1 min-w-0">
                       <p class="text-[13px] font-semibold text-ink line-clamp-1">${escapeHtml(item.product_name)}</p>
                       <p class="text-[11px] text-ink/50 mt-1">Size ${escapeHtml(item.size)} | ${escapeHtml(item.outsole_model || 'Standar')}</p>
-                      <p class="text-[11px] text-ink/50">Qty: ${item.quantity} x Rp ${Number(item.price || 0).toLocaleString('id-ID')}</p>
+                      <p class="text-[11px] text-ink/50">Qty: ${escapeHtml(item.quantity)} x Rp ${Number(item.price || 0).toLocaleString('id-ID')}</p>
                     </div>
                   </div>
                 `).join('')}
@@ -1207,6 +1264,7 @@ const articlesToShow = latestArticles.length > 0 ? latestArticles : fallbackArti
                 <span class="text-[10px] uppercase tracking-[0.25em] text-ink/45">Total</span>
                 <span class="text-[15px] font-semibold text-ink">Rp ${order.total_amount.toLocaleString('id-ID')}</span>
               </div>
+              ${usesBallqishSchema && order.tracking_number ? '<p class="mt-2 text-sm">Resi J&amp;T ' + escapeHtml(order.tracking_number) + '</p>' : ''}
             </div>
           `;
         }).join('');
