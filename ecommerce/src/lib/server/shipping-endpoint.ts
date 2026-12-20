@@ -7,6 +7,7 @@ import { createMidtransSandbox, PaymentError } from './midtrans-sandbox.mjs';
 import { applyMidtransNotification, reconcileSandboxPayment } from './midtrans-webhook.mjs';
 import { readBoundedBody } from './request-body.mjs';
 import { demoProjectOrigin, getDemoCheckout } from './demo-checkout.mjs';
+import { readCheckoutRuntimeEnv } from './checkout-runtime-env.mjs';
 
 export const prerender = false;
 
@@ -38,7 +39,7 @@ function quotaFetch(url: URL, options: RequestInit) {
   return fetch(url, options);
 }
 
-function provider(demo = false) {
+function provider(demo: boolean, apiKey: string | undefined) {
   if (stagingFixture) return {
     search: async (term: string) => term.toLowerCase().includes('fixture') || term === '40123'
       ? [{id:2,label:'Tujuan sintetis Ballqish',postalCode:'40123'}] : [],
@@ -46,7 +47,6 @@ function provider(demo = false) {
       description:'Tarif fixture staging',cost:15000,estimatedDelivery:null}],
   };
   if (!localShipping && !demo) throw new ShippingError('shipping_unconfigured', 503);
-  const apiKey=process.env.RAJAONGKIR_API_KEY || process.env.SANDBOX_RAJAONGKIR || process.env.SANBOX_RAJAONGKIR;
   return createShippingClient({ apiKey, fetcher: demo ? (url: URL, options: RequestInit) => {
     const today = jakartaDate.format(clock());
     if (today !== demoDate) {
@@ -91,22 +91,23 @@ export const POST: APIRoute = async ({ request, params }) => {
     const backend = new URL(import.meta.env.PUBLIC_SUPABASE_URL);
     const local = import.meta.env.MODE !== 'staging' && ['127.0.0.1', 'localhost', '[::1]'].includes(backend.hostname);
     const requestUrl = new URL(request.url);
-    const access = getDemoCheckout(requestUrl, backend.origin, process.env);
+    const runtimeEnv = readCheckoutRuntimeEnv();
+    const access = getDemoCheckout(requestUrl, backend.origin, runtimeEnv);
     const demo = access.enabled && !staging;
     const hostedDemo = demo && access.hosted;
     if (backend.origin === demoProjectOrigin && !demo) {
       throw new ShippingError('shipping_access_denied',403);
     }
-    const serviceKey = demo ? process.env.BALLQISH_DEMO_SERVICE_ROLE_KEY
+    const serviceKey = demo ? runtimeEnv.BALLQISH_DEMO_SERVICE_ROLE_KEY
       : staging ? process.env.BALLQISH_STAGING_SERVICE_ROLE_KEY : process.env.BALLQISH_LOCAL_SERVICE_ROLE_KEY;
     if (!(demo || (staging ? backend.href === stagingOrigin + '/' : local)) || !serviceKey
-        || (demo && !process.env.MIDTRANS_SANDBOX_SERVER_KEY?.startsWith('SB-Mid-server-'))) {
+        || (demo && !runtimeEnv.MIDTRANS_SANDBOX_SERVER_KEY?.startsWith('SB-Mid-server-'))) {
       throw new ShippingError('shipping_unconfigured', 503);
     }
     const db = createClient(backend.href, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const sandboxServerKey=process.env.MIDTRANS_SANDBOX_SERVER_KEY;
+    const sandboxServerKey=runtimeEnv.MIDTRANS_SANDBOX_SERVER_KEY;
     if (params.action === 'midtrans-webhook') {
       if (!(staging || hostedDemo) || !sandboxServerKey) return json({error:'sandbox_unconfigured'},503);
       const notification=await readBoundedBody(request,8192);
@@ -115,7 +116,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       try { event=JSON.parse(notification); } catch { return json({error:'invalid_notification'},400); }
       try {
         const midtrans=createMidtransSandbox({serverKey:sandboxServerKey,
-          signatureSecret:process.env.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY});
+          signatureSecret:runtimeEnv.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY});
         await applyMidtransNotification(event,midtrans,db);
         return json({accepted:true});
       } catch (error) {
@@ -192,7 +193,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (params.action === 'search') {
       const search = typeof input.search === 'string' ? input.search.trim().replace(/\s+/g,' ') : '';
       if (search.length < 3 || search.length > 80) throw new ShippingError('shipping_invalid_search',400);
-      const searchDestinations = () => provider(demo).search(search);
+      const searchDestinations = () => provider(demo, runtimeEnv.RAJAONGKIR_API_KEY).search(search);
       const destinations = await (hostedDemo ? searchDestinations() : share('search:' + search.toLowerCase(), searchDestinations));
       const expiresAt=clock()+5*60_000;
       for (const [key, value] of lookups) if (value.expiresAt<=clock()) lookups.delete(key);
@@ -211,7 +212,7 @@ export const POST: APIRoute = async ({ request, params }) => {
         .eq('id',input.addressId).eq('user_id',user.id).maybeSingle();
       const postalCode = saved && addressPostalCode(saved);
       const matches = postalCode && (hostedDemo
-        ? (await provider(demo).search(postalCode,20)).some(entry => entry.id === input.destination && entry.postalCode === postalCode)
+        ? (await provider(demo, runtimeEnv.RAJAONGKIR_API_KEY).search(postalCode,20)).some(entry => entry.id === input.destination && entry.postalCode === postalCode)
         : choice?.postalCode === postalCode);
       if (readError || !saved || !matches) {
         throw new ShippingError('shipping_destination_mismatch',422);
@@ -223,8 +224,8 @@ export const POST: APIRoute = async ({ request, params }) => {
       return json({saved:true});
     }
     if (params.action !== 'rates' && params.action !== 'hold') return json({error:'not_found'},404);
-    const originId = Number(process.env.SHIPPING_ORIGIN_ID);
-    const configuredPackaging=process.env.SHIPPING_PACKAGING_WEIGHT_GRAMS;
+    const originId = Number(runtimeEnv.SHIPPING_ORIGIN_ID);
+    const configuredPackaging=runtimeEnv.SHIPPING_PACKAGING_WEIGHT_GRAMS;
     const packaging = typeof configuredPackaging === 'string' &&
       /^\d+$/.test(configuredPackaging) ? Number(configuredPackaging) : NaN;
     if (!Number.isSafeInteger(originId) || originId<=0 || !Number.isSafeInteger(packaging) || !uuid(input.addressId)) {
@@ -243,7 +244,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       if (params.action !== 'rates') throw new ShippingError('shipping_destination_required',422);
       const postalCode = addressPostalCode(address);
       if (!postalCode) throw new ShippingError('shipping_postal_required',422);
-      const searchPostalCode = () => provider(demo).search(postalCode,20);
+      const searchPostalCode = () => provider(demo, runtimeEnv.RAJAONGKIR_API_KEY).search(postalCode,20);
       const destinations = await (hostedDemo ? searchPostalCode() : share('postal:'+postalCode,searchPostalCode));
       const match = matchShippingDestination(destinations,postalCode,address.full_address);
       if (!match.destination) {
@@ -275,11 +276,11 @@ export const POST: APIRoute = async ({ request, params }) => {
     }).sort();
     if (!currency(subtotal) || !Number.isSafeInteger(weight) || weight>2_147_483_647) throw new ShippingError('shipping_invalid_cart',422);
     const fingerprint=createHash('sha256').update(JSON.stringify(facts)).digest('hex');
-    const signer=createQuoteSigner(process.env.SHIPPING_QUOTE_SECRET);
+    const signer=createQuoteSigner(runtimeEnv.SHIPPING_QUOTE_SECRET);
     const binding={owner:user.id,environment:demo ? 'demo' : staging ? 'staging' : 'local',origin:originId,destination,weight,fingerprint,
       addressId:input.addressId,addressRevision:address.updated_at,cod:false};
     if (params.action==='rates') {
-      const loadRates = () => provider(demo).rates({origin:originId,destination,weight});
+      const loadRates = () => provider(demo, runtimeEnv.RAJAONGKIR_API_KEY).rates({origin:originId,destination,weight});
       const rates = await (hostedDemo ? loadRates() : share('rate:'+JSON.stringify([originId,destination,weight]),loadRates));
       const expiresAt=clock()+5*60_000;
       return json({ subtotal,weight,rates:rates.map(rate=>{

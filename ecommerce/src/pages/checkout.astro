@@ -2,10 +2,12 @@
 import Layout from '../layouts/Layout.astro';
 import AddressModal from '../components/AddressModal.astro';
 import { demoProjectOrigin, getDemoCheckout } from '../lib/server/demo-checkout.mjs';
+import { readCheckoutRuntimeEnv } from '../lib/server/checkout-runtime-env.mjs';
 const staging = import.meta.env.MODE === 'staging';
 const backendOrigin = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 const productionProject = backendOrigin === demoProjectOrigin;
-const { enabled: demoCheckout, loopback: onLoopback, checks } = getDemoCheckout(Astro.url, backendOrigin, process.env);
+const runtimeEnv = readCheckoutRuntimeEnv();
+const { enabled: demoCheckout, loopback: onLoopback, checks } = getDemoCheckout(Astro.url, backendOrigin, runtimeEnv);
 Astro.response.headers.set('Cache-Control', 'no-store');
 const localShipping = demoCheckout || staging || (import.meta.env.DEV && process.env.BALLQISH_LOCAL_SHIPPING === '1');
 const sandboxClientKey = staging || demoCheckout ? import.meta.env.PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY : undefined;
@@ -14,10 +16,10 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
   console.info('ballqish.checkout.configuration', {
     ...checks,
     sandboxClientKeyConfigured: import.meta.env.PUBLIC_MIDTRANS_SANDBOX_CLIENT_KEY?.startsWith('SB-Mid-client-') === true,
-    sandboxServerKeyConfigured: process.env.MIDTRANS_SANDBOX_SERVER_KEY?.startsWith('SB-Mid-server-') === true,
-    serviceRoleConfigured: Boolean(process.env.BALLQISH_DEMO_SERVICE_ROLE_KEY?.trim()),
-    shippingKeyConfigured: Boolean((process.env.RAJAONGKIR_API_KEY || process.env.SANDBOX_RAJAONGKIR || process.env.SANBOX_RAJAONGKIR)?.trim()),
-    shippingQuoteSecretConfigured: Boolean(process.env.SHIPPING_QUOTE_SECRET?.trim()),
+    sandboxServerKeyConfigured: runtimeEnv.MIDTRANS_SANDBOX_SERVER_KEY?.startsWith('SB-Mid-server-') === true,
+    serviceRoleConfigured: Boolean(runtimeEnv.BALLQISH_DEMO_SERVICE_ROLE_KEY?.trim()),
+    shippingKeyConfigured: Boolean(runtimeEnv.RAJAONGKIR_API_KEY?.trim()),
+    shippingQuoteSecretConfigured: Boolean(runtimeEnv.SHIPPING_QUOTE_SECRET?.trim()),
   });
 }
 ---
