@@ -132,7 +132,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (!token) throw new ShippingError('shipping_access_denied', 401);
     const { data: { user }, error: authError } = await db.auth.getUser(token);
     if (authError || !user) throw new ShippingError('shipping_access_denied', 401);
-    if (demo && (!user.email_confirmed_at || (access.buyers.size > 0 && !access.buyers.has(user.email?.toLowerCase() ?? '')))) {
+    if (demo && !access.allowsBuyer(user)) {
       throw new ShippingError('checkout_demo_access_denied', 403);
     }
     if (stagingFixture && !/^fixture-customer-[ab]-[0-9a-f-]{36}@ballqish\.example$/.test(user.email ?? '')) {

@@ -254,13 +254,14 @@ Untuk checkout demo dengan katalog Ballqish-project, isi `PUBLIC_MIDTRANS_SANDBO
 | --- | --- |
 | `BALLQISH_DEMO_CHECKOUT` | `1` |
 | `BALLQISH_DEMO_HOSTED_ORIGIN` | Satu origin HTTPS demo, misalnya `https://ballqish.com`, tanpa `/` di akhir |
-| `BALLQISH_DEMO_BUYERS` | Email terverifikasi peserta demo, pisahkan dengan koma |
+| `BALLQISH_DEMO_ALLOW_SIGNUPS` | `1` agar semua akun pelanggan dengan email terverifikasi bisa checkout di origin demo |
+| `BALLQISH_DEMO_BUYERS` | Isi daftar email terverifikasi yang dipisahkan koma untuk akses terbatas saat `BALLQISH_DEMO_ALLOW_SIGNUPS` tidak aktif |
 | `SHIPPING_ORIGIN_ID`, `SHIPPING_PACKAGING_WEIGHT_GRAMS` | ID asal RajaOngkir dan berat kemasan dalam gram |
 | `BALLQISH_DEMO_SERVICE_ROLE_KEY` | Secret service role dari Ballqish-project |
 | `MIDTRANS_SANDBOX_SERVER_KEY`, `MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY` | Server Key dan Signature Secret Key Midtrans Sandbox |
 | `RAJAONGKIR_API_KEY`, `SHIPPING_QUOTE_SECRET` | Secret tarif RajaOngkir dan secret penandatangan kutipan ongkir |
 
-Worker mengarahkan notifikasi transaksi demo ke `/api/local-shipping/midtrans-webhook` pada origin demo. Izinkan konfigurasi override notifikasi pada akun Midtrans Sandbox dan verifikasi webhook serta rekonsiliasi sebelum demo. Uji dulu di origin `workers.dev` dengan allowlist akun demo. Untuk memakai `ballqish.com`, alihkan Custom Domain ke Worker setelah pengujian dan sesuaikan `BALLQISH_DEMO_HOSTED_ORIGIN`, `PUBLIC_STOREFRONT_ORIGIN`, dan redirect login Supabase. Demo menggunakan QRIS Sandbox dengan pesanan dan stok di database Ballqish-project.
+Worker mengarahkan notifikasi transaksi demo ke `/api/local-shipping/midtrans-webhook` pada origin demo. Uji webhook serta rekonsiliasi di origin `workers.dev` sebelum mengalihkan Custom Domain ke Worker. Untuk memakai `ballqish.com`, sesuaikan `BALLQISH_DEMO_HOSTED_ORIGIN`, `PUBLIC_STOREFRONT_ORIGIN`, dan redirect login Supabase. Aktifkan pendaftaran dan konfirmasi email di Supabase Auth untuk mendukung akun baru. Pendaftaran via email untuk pelanggan di luar tim Supabase memerlukan SMTP sendiri. Demo menggunakan QRIS Sandbox dengan pesanan dan stok di database Ballqish-project. Setel `BALLQISH_DEMO_CHECKOUT=0` untuk menjeda demo setelah sesi selesai.
 
 Checkout QRIS berjalan dari localhost dengan Ballqish-staging. Astro membuka toko di `http://localhost:4216`, sementara webhook Sandbox masuk ke Edge Function staging yang dapat dijangkau Midtrans. Katalog biasa dapat tetap berjalan di port 4321. Jalankan ini dari folder `ecommerce` di Windows:
 

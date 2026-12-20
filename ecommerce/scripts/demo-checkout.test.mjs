@@ -9,13 +9,27 @@ const env = {
   BALLQISH_DEMO_BUYERS: ' Demo@example.com ',
   MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY: 'fixture-secret',
 };
+const owner = { email: 'owner@example.com', email_confirmed_at: '2026-12-20T00:00:00Z' };
 
 test('hosted demo is restricted to its configured origin and production catalog', () => {
   const access = getDemoCheckout(storefront, demoProjectOrigin, env);
   assert.equal(access.enabled, true);
-  assert.deepEqual([...access.buyers], ['demo@example.com']);
+  assert.equal(access.allowsBuyer({ ...owner, email: 'demo@example.com' }), true);
+  assert.equal(access.allowsBuyer(owner), false);
   assert.equal(getDemoCheckout(new URL('https://other.example'), demoProjectOrigin, env).enabled, false);
   assert.equal(getDemoCheckout(storefront, 'https://staging.example', env).enabled, false);
+});
+
+test('opt-in hosted signups admit newly verified customers without an allowlist', () => {
+  const signupEnv = { ...env, BALLQISH_DEMO_BUYERS: '', BALLQISH_DEMO_ALLOW_SIGNUPS: '1' };
+  const access = getDemoCheckout(storefront, demoProjectOrigin, signupEnv);
+  assert.equal(access.enabled, true);
+  assert.equal(access.allowsBuyer(owner), true);
+  assert.equal(access.allowsBuyer({ ...owner, email_confirmed_at: null }), false);
+  assert.equal(access.allowsBuyer({ ...owner, is_anonymous: true }), false);
+  assert.equal(getDemoCheckout(storefront, demoProjectOrigin,
+    { ...signupEnv, MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY: '' }).enabled, false);
+  assert.equal(getDemoCheckout(new URL('https://other.example'), demoProjectOrigin, signupEnv).enabled, false);
 });
 
 test('hosted demo requires an opted-in buyer list and webhook secret; local demo still works', () => {

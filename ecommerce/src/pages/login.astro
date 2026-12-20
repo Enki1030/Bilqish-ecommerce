@@ -138,6 +138,8 @@ import Footer from '../components/Footer.astro';
       }
     } catch {}
   }
+  const authReturnUrl = new URL('/login', window.location.origin);
+  authReturnUrl.searchParams.set('redirect', safeRedirect);
 
   // Listen for auth state changes and redirect to home on login
   authUnsubscribe = supabase.auth.onAuthStateChange((event, session) => {
@@ -229,6 +231,7 @@ import Footer from '../components/Footer.astro';
     const { error } = await supabase.auth.signUp({
       email: emailInput.value,
       password: passwordInput.value,
+      options: { emailRedirectTo: authReturnUrl.href },
     });
 
     setLoading(btnRegister, false, 'Daftar Baru');
@@ -274,7 +277,7 @@ import Footer from '../components/Footer.astro';
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/login?redirect=${encodeURIComponent(safeRedirect)}`,
+        redirectTo: authReturnUrl.href,
       }
     });
 
