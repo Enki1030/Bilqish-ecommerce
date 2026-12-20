@@ -113,7 +113,7 @@ const { transparent = false } = Astro.props;
 
 {/* Mobile Navigation Drawer */}
 <div id="mobile-nav-backdrop" data-theme="editorial" class="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[110] hidden transition-opacity xl:hidden"></div>
-<div id="mobile-nav-drawer" data-theme="editorial" class="fixed top-0 bottom-0 left-0 w-[290px] bg-ivory z-[120] flex flex-col -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
+<div id="mobile-nav-drawer" data-theme="editorial" inert class="fixed top-0 bottom-0 left-0 w-[290px] bg-ivory z-[120] flex flex-col -translate-x-full transition-transform duration-300 ease-in-out xl:hidden">
   {/* Drawer Header */}
   <div class="h-16 flex items-center justify-between px-6 border-b border-line">
     <span class="display-font text-[17px] tracking-[0.3em] text-ink pl-[0.3em]">BALL<span class="text-brass">QISH</span></span>
@@ -348,7 +348,6 @@ const { transparent = false } = Astro.props;
   window.addEventListener('favoritesUpdated', updateFavCountGlobal);
 
   // Global Navigation for Modals
-  const triggerOrder = document.getElementById('orders-btn');
   const triggerAddress = document.getElementById('desktop-address-btn');
 
   function handleModalNavigation(param) {
@@ -361,7 +360,6 @@ const { transparent = false } = Astro.props;
     }
   }
 
-  triggerOrder?.addEventListener('click', () => handleModalNavigation('openOrders'));
   triggerAddress?.addEventListener('click', () => handleModalNavigation('openAddress'));
 
   // Mobile Drawer Toggle Logic
@@ -374,12 +372,15 @@ const { transparent = false } = Astro.props;
   const mobileDrawerAddress = document.getElementById('mobile-drawer-address-btn');
 
   function openMobileMenu() {
+    if (mobileDrawer) mobileDrawer.inert = false;
     mobileBackdrop?.classList.remove('hidden');
     mobileDrawer?.classList.remove('-translate-x-full');
     mobileDrawer?.classList.add('translate-x-0');
   }
 
   function closeMobileMenu() {
+    if (mobileDrawer?.contains(document.activeElement)) mobileToggleBtn?.focus({ preventScroll: true });
+    if (mobileDrawer) mobileDrawer.inert = true;
     mobileBackdrop?.classList.add('hidden');
     mobileDrawer?.classList.remove('translate-x-0');
     mobileDrawer?.classList.add('-translate-x-full');
@@ -391,7 +392,7 @@ const { transparent = false } = Astro.props;
 
   mobileDrawerOrders?.addEventListener('click', () => {
     closeMobileMenu();
-    handleModalNavigation('openOrders');
+    document.getElementById('orders-btn')?.click();
   });
 
   mobileDrawerFav?.addEventListener('click', () => {

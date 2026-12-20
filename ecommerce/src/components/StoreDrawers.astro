@@ -387,7 +387,14 @@
 
     triggerCart?.addEventListener('click', () => openModalWithInventoryCheck(cartModal));
     triggerFav?.addEventListener('click', () => openModalWithInventoryCheck(favModal));
-    if (onHome) triggerOrder?.addEventListener('click', () => openModal(orderModal));
+    function openOrderHistory() {
+      openModal(orderModal);
+      void loadOrders().catch(() => {
+        ordersContainer.textContent = 'Riwayat pesanan gagal dimuat. Buka kembali untuk mencoba lagi.';
+      });
+    }
+
+    triggerOrder?.addEventListener('click', openOrderHistory);
 
     closeBtns.forEach(btn => btn.addEventListener('click', closeAllModals));
     overlay.addEventListener('click', closeAllModals);
@@ -410,9 +417,23 @@
       }
     });
 
+    const ordersContainer = document.getElementById('orders-items');
+
     async function loadOrders() {
+      ordersContainer.textContent = 'Memuat riwayat pesanan…';
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
+      if (!session) {
+        const returnUrl = new URL(window.location.href);
+        returnUrl.searchParams.set('openOrders', 'true');
+        const loginUrl = new URL('/login', window.location.origin);
+        loginUrl.searchParams.set('redirect', returnUrl.pathname + returnUrl.search + returnUrl.hash);
+        const loginLink = document.createElement('a');
+        loginLink.href = loginUrl.href;
+        loginLink.className = 'underline';
+        loginLink.textContent = 'Masuk untuk melihat pesanan';
+        ordersContainer.replaceChildren(loginLink);
+        return;
+      }
 
       const { data: orders, error } = await supabase
         .from('orders')
@@ -422,8 +443,6 @@
         .eq('user_id', session.user.id)
         .order('created_at', { ascending: false });
 
-      const ordersContainer = document.getElementById('orders-items');
-      if (!ordersContainer) return;
       if (error || !orders) {
         ordersContainer.textContent = 'Riwayat pesanan gagal dimuat.';
         return;
@@ -484,7 +503,6 @@
 
     updateFavUI();
     updateCartUI();
-    if (onHome) void loadOrders();
 
     // Hybrid cart: user login → gabungkan cart Supabase ke localStorage.
     // Tamu → fungsi ini langsung berhenti tanpa menyentuh database.
@@ -508,8 +526,10 @@
       openModalWithInventoryCheck(favModal);
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (urlParams.get('openOrders') === 'true') {
-      openModal(orderModal);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('openOrders');
+      window.history.replaceState(window.history.state, '', cleanUrl);
+      openOrderHistory();
     } else if (urlParams.get('openAddress') === 'true') {
       if ((window as any).openAddressModal) (window as any).openAddressModal();
       window.history.replaceState({}, document.title, window.location.pathname);
