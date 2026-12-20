@@ -46,3 +46,15 @@ test('hosted demo requires an opted-in buyer list and webhook secret; local demo
   assert.equal(getDemoCheckout(new URL('http://localhost:4217'), demoProjectOrigin,
     { BALLQISH_DEMO_CHECKOUT: '1' }).enabled, true);
 });
+
+test('hosted diagnostics report only whether checkout requirements are satisfied', () => {
+  const { checks } = getDemoCheckout(storefront, demoProjectOrigin,
+    { ...env, BALLQISH_DEMO_CHECKOUT: '', MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY: '' });
+  assert.deepEqual(checks, {
+    ballqishProject: true,
+    demoEnabled: false,
+    hostedOriginMatches: true,
+    buyerAccessConfigured: true,
+    signatureSecretConfigured: false,
+  });
+});
