@@ -29,7 +29,7 @@ const { product } = Astro.props;
     data-product-name={product.name}
     data-product-price={product.price}
     data-product-image={product.image}
-    class="favorite-btn absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-ivory/85 backdrop-blur-sm border border-ink/15 flex items-center justify-center text-ink/50 cursor-pointer transition-all duration-300 hover:border-oxblood focus:outline-none"
+    class="favorite-btn absolute top-3.5 right-3.5 z-20 w-9 h-9 rounded-full bg-ivory border border-ink/15 flex items-center justify-center text-ink/50 cursor-pointer transition-colors duration-300 hover:border-oxblood focus:outline-none"
     onclick="event.stopPropagation()"
     aria-label="Simpan ke wishlist"
   >
@@ -42,6 +42,8 @@ const { product } = Astro.props;
       <img
         src={product.image}
         alt={product.name}
+        loading="lazy"
+        decoding="async"
         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out"
       />
     ) : (
