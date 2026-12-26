@@ -10,6 +10,8 @@ import Login from './pages/Login';
 import Orders from './pages/Orders';
 import Marketplace from './pages/Marketplace';
 import Notifications from './pages/Notifications';
+import Security from './pages/Security';
+import MfaChallenge from './components/MfaChallenge';
 import { Loader2, ShieldAlert, LogOut, RefreshCw } from 'lucide-react';
 
 import BlogList from './pages/BlogList';
@@ -19,12 +21,14 @@ function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [adminCheckError, setAdminCheckError] = useState<string | null>(null);
+  const [needsSecondStep, setNeedsSecondStep] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const adminCheckVersion = useRef(0);
 
   const checkAdminStatus = useCallback(async (currentSession: Session | null) => {
     const version = ++adminCheckVersion.current;
     if (!currentSession) {
+      setNeedsSecondStep(false);
       setIsAdmin(null);
       setAdminCheckError(null);
       setIsLoading(false);
@@ -33,6 +37,16 @@ function App() {
 
     setIsLoading(true);
     try {
+      const { data: level, error: levelError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (version !== adminCheckVersion.current) return;
+      if (levelError) throw levelError;
+      const secondStep = level.nextLevel === 'aal2' && level.currentLevel !== 'aal2';
+      setNeedsSecondStep(secondStep);
+      if (secondStep) {
+        setIsAdmin(null);
+        setAdminCheckError(null);
+        return;
+      }
       const { data, error } = await supabase.rpc('is_admin');
       if (version !== adminCheckVersion.current) return;
       if (error) throw error;
@@ -86,6 +100,8 @@ function App() {
       </div>
     );
   }
+
+  if (session && needsSecondStep) return <MfaChallenge onSignOut={() => void handleLogout()} />;
 
   // Jika ada sesi login tetapi bukan admin atau RPC gagal
   if (session && isAdmin === false) {
@@ -146,6 +162,7 @@ function App() {
           <Route path="blog/new" element={<BlogEditor />} />
           <Route path="blog/edit/:id" element={<BlogEditor />} />
           <Route path="notifications" element={<Notifications />} />
+          <Route path="security" element={<Security />} />
         </Route>
       </Routes>
     </Router>

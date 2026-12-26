@@ -24,7 +24,7 @@ const workerDefines = Object.fromEntries(workerBuildVariables.filter(name => pro
 
 // https://astro.build/config
 export default defineConfig({
-  site: process.env.PUBLIC_STOREFRONT_ORIGIN || 'https://ballqish-ecommerce.pages.dev',
+  site: process.env.PUBLIC_STOREFRONT_ORIGIN || 'https://ballqish.com',
   output: dynamic ? 'server' : 'static',
   ...(adapter && { adapter }),
   ...(workersRuntime && { session: { driver: sessionDrivers.memory() } }),

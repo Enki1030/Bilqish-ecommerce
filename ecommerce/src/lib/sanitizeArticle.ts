@@ -29,7 +29,8 @@ export function articleImageUrl(value: unknown): string | undefined {
   }
 }
 
-export function sanitizeArticleHtml(content: string): string {
+/** `imageAlt` dipakai untuk gambar yang belum diberi teks alternatif oleh penulis. */
+export function sanitizeArticleHtml(content: string, imageAlt = ''): string {
   return sanitizeHtml(content ?? '', {
     allowedTags: [
       'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr',
@@ -55,6 +56,8 @@ export function sanitizeArticleHtml(content: string): string {
         if (!articleImageUrl(src) && !/^data:image\/(?:png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(src)) {
           delete attribs.src;
         }
+        if (imageAlt && !attribs.alt?.trim()) attribs.alt = imageAlt;
+        if (imageAlt) attribs.loading = 'lazy';
         return { tagName, attribs };
       },
     },

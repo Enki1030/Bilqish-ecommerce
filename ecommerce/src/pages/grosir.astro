@@ -1,0 +1,59 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Breadcrumbs from '../components/Breadcrumbs.astro';
+import ProductCard from '../components/ProductCard.astro';
+import { breadcrumbs, loadCatalog } from '../lib/catalog';
+import { siteOrigin } from '../lib/site';
+import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
+
+const products = (await loadCatalog()).filter(product => product.is_b2b !== false).slice(0, 8);
+const contact = contactChannel('Halo Ballqish, saya ingin pesan grosir sepatu pantofel');
+const jsonLd = [breadcrumbs(siteOrigin, [{ name: 'Grosir', path: '/grosir' }])];
+const steps = [
+  ['Pilih model', 'Catat kode model dari katalog, lalu tentukan jumlah tiap ukuran.'],
+  ['Hubungi kami', `Kirim kebutuhan Anda melalui ${contact.label}, termasuk tujuan pengiriman dan tanggal dibutuhkan.`],
+  ['Sepakati detail', 'Harga grosir, logo, pilihan sol, dan waktu produksi disepakati sebelum pengerjaan.'],
+  ['Produksi dan kirim', 'Sepatu dibuat di Desa Sruni, Sidoarjo, lalu dikirim ke alamat Anda.'],
+];
+const questions = [
+  ['Berapa minimal pembelian grosir?', `Minimal ${b2bMinimum} pasang. Ukuran dalam satu pesanan dapat dibicarakan saat Anda menghubungi kami.`],
+  ['Apa bahan sepatunya?', 'Bagian atas sepatu memakai kulit sintetis PU yang ringan dan mudah dirawat, dengan sol empuk anti-licin.'],
+  ['Bisakah memakai logo instansi?', 'Bisa. Sampaikan logo dan posisinya saat memesan agar biaya dan waktu produksinya dapat dihitung.'],
+  ['Bolehkah datang langsung?', `Boleh. Toko di ${store.address.street}, ${store.address.city} buka ${store.hours}.`],
+];
+---
+<Layout title="Grosir Sepatu Pantofel Pria Sidoarjo, Mulai 12 Pasang | Ballqish"
+  description={`Grosir sepatu pantofel pria langsung dari pengrajin Desa Sruni, Sidoarjo. Minimal ${b2bMinimum} pasang untuk toko, reseller, sekolah, dan seragam instansi. Bisa logo sendiri.`} jsonLd={jsonLd}>
+  <Header />
+  <main data-theme="editorial" class="flex-1 bg-ivory text-ink">
+    <div class="mx-auto max-w-[1400px] px-6 py-10 md:px-10 md:py-14">
+      <Breadcrumbs trail={[{ name: 'Grosir' }]} />
+      <h1 class="display-font max-w-[20ch] text-4xl font-normal leading-tight md:text-5xl">Grosir Sepatu Pantofel Pria dari Pengrajin Sidoarjo</h1>
+      <p class="mt-5 max-w-[68ch] text-[16px] leading-relaxed text-ink/75">Ballqish melayani pesanan mulai {b2bMinimum} pasang untuk toko sepatu, reseller, sekolah, dan seragam instansi. Anda memesan langsung ke pengrajin, jadi model, ukuran, dan logo bisa dibicarakan sejak awal.</p>
+      <a href={contact.url} target="_blank" rel="noopener noreferrer" class="mt-8 inline-block bg-ink px-7 py-4 text-[14px] text-ivory transition-colors hover:bg-oxblood">Tanya harga grosir via {contact.label}</a>
+
+      <h2 class="display-font mt-16 text-3xl font-normal">Cara memesan</h2>
+      <ol class="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+        {steps.map(([title, text], index) => (
+          <li class="border-t border-ink pt-4"><h3 class="text-[18px] font-semibold">{index + 1}. {title}</h3><p class="mt-2 text-[16px] leading-relaxed text-ink/75">{text}</p></li>
+        ))}
+      </ol>
+
+      {products.length > 0 && <>
+        <h2 class="display-font mt-16 text-3xl font-normal">Model yang bisa dipesan grosir</h2>
+        <p class="mt-3 text-[16px] text-ink/75">Harga di bawah adalah harga satuan. Harga grosir diberikan sesuai jumlah pesanan.</p>
+        <div class="mt-8 grid grid-cols-2 gap-x-6 gap-y-14 lg:grid-cols-4">{products.map(product => <ProductCard product={product} />)}</div>
+      </>}
+
+      <h2 class="display-font mt-16 text-3xl font-normal">Pertanyaan tentang grosir</h2>
+      <dl class="mt-6 max-w-[68ch] divide-y divide-line border-y border-line">
+        {questions.map(([question, answer]) => (
+          <div class="py-5"><dt class="text-[17px] font-semibold">{question}</dt><dd class="mt-2 text-[16px] leading-relaxed text-ink/75">{answer}</dd></div>
+        ))}
+      </dl>
+    </div>
+  </main>
+  <Footer />
+</Layout>

@@ -4,14 +4,14 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 ---
 
-<Layout title="Masuk / Daftar - Ballqish Shoes">
+<Layout title="Masuk atau Daftar - Ballqish" noindex>
   <Header />
 
   <main data-theme="editorial" class="bg-ivory flex flex-col justify-center px-6 py-12 sm:py-16 lg:px-8">
 
     <div class="mx-auto w-full max-w-md">
       <span class="block text-center text-[10px] uppercase tracking-[0.4em] text-brass mb-4">Akun Pelanggan</span>
-      <h2 id="auth-title" class="display-font text-center text-4xl font-normal text-ink leading-none">Selamat Datang</h2>
+      <h1 id="auth-title" class="display-font text-center text-4xl font-normal text-ink leading-none">Selamat Datang</h1>
       <p id="auth-subtitle" class="mt-4 text-center text-[13px] text-ink/50 leading-relaxed">
         Masuk untuk melihat riwayat pesanan dan checkout lebih cepat.
       </p>
@@ -19,6 +19,7 @@ import Footer from '../components/Footer.astro';
 
     <div class="mt-10 mx-auto w-full max-w-md">
 
+      <div id="social-login">
       {/* Google */}
       <button
         id="btn-google"
@@ -43,37 +44,42 @@ import Footer from '../components/Footer.astro';
         </div>
       </div>
 
-      <div id="error-message" class="hidden mt-4 bg-oxblood/6 border border-oxblood/25 text-oxblood px-4 py-3 flex items-center gap-3 text-[13px]">
+      </div>
+
+      <div id="error-message" role="alert" class="hidden mt-4 bg-oxblood/6 border border-oxblood/25 text-oxblood px-4 py-3 flex items-center gap-3 text-[13px]">
         <span id="error-text">Terjadi kesalahan</span>
       </div>
 
-      <div id="success-message" class="hidden mt-4 bg-bone border border-line text-ink px-4 py-3 flex items-center gap-3 text-[13px]">
+      <div id="success-message" role="status" class="hidden mt-4 bg-bone border border-line text-ink px-4 py-3 flex items-center gap-3 text-[13px]">
         <span id="success-text">Silakan periksa email Anda untuk link konfirmasi!</span>
       </div>
 
       {/* Form */}
       <form id="auth-form" class="mt-8 space-y-6">
-        <div>
+        <div id="email-field">
           <label for="email" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Alamat Email</label>
           <input
             id="email"
             type="email"
+            autocomplete="email"
             required
             class="w-full border border-line bg-white px-4 py-3.5 text-[14px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink transition-colors"
             placeholder="nama@email.com"
           />
         </div>
 
-        <div>
+        <div id="password-field">
           <label for="password" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Kata Sandi</label>
           <input
             id="password"
             type="password"
+            autocomplete="current-password"
             required
             minlength="6"
             class="w-full border border-line bg-white px-4 py-3.5 text-[14px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink transition-colors"
-            placeholder="Minimal 6 karakter"
+            placeholder="Kata sandi Anda"
           />
+          <button type="button" id="btn-forgot" class="mt-3 py-1 text-[14px] text-ink/75 underline underline-offset-4 hover:text-oxblood cursor-pointer">Lupa kata sandi?</button>
         </div>
 
         <div class="pt-2 flex flex-col sm:flex-row gap-3">
@@ -99,7 +105,7 @@ import Footer from '../components/Footer.astro';
         id="switch-to-login"
         class="hidden mt-4 w-full block text-center text-[11px] tracking-[0.04em] text-ink/50 hover:text-ink underline underline-offset-4 transition-colors cursor-pointer"
       >
-        Masuk kalau sudah punya akun
+        Kembali ke halaman masuk
       </a>
 
     </div>
@@ -126,7 +132,23 @@ import Footer from '../components/Footer.astro';
   const authTitle = document.getElementById('auth-title');
   const authSubtitle = document.getElementById('auth-subtitle');
   let authUnsubscribe: any;
-  let mode: 'login' | 'register' = 'login';
+  const btnForgot = document.getElementById('btn-forgot') as HTMLButtonElement;
+  type Mode = 'login' | 'register' | 'forgot' | 'reset';
+  let mode: Mode = 'login';
+
+  function authMessage(error: { code?: string; status?: number }): string {
+    const messages: Record<string, string> = {
+      invalid_credentials: 'Email atau kata sandi salah.',
+      email_not_confirmed: 'Email belum dikonfirmasi. Buka tautan di email pendaftaran Anda.',
+      user_already_exists: 'Email ini sudah terdaftar. Silakan masuk.',
+      weak_password: 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter dengan huruf dan angka.',
+      same_password: 'Gunakan kata sandi yang berbeda dari sebelumnya.',
+      signup_disabled: 'Pendaftaran akun baru sedang ditutup.',
+      over_email_send_rate_limit: 'Terlalu banyak email dikirim. Coba lagi nanti.',
+    };
+    return messages[error.code ?? ''] ?? (error.status === 429
+      ? 'Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.' : 'Permintaan belum berhasil. Periksa koneksi, lalu coba lagi.');
+  }
 
   const returnPathKey = 'ballqish.auth.returnPath';
   const requestedRedirect = new URLSearchParams(window.location.search).get('redirect') ??
@@ -143,8 +165,12 @@ import Footer from '../components/Footer.astro';
   const authReturnUrl = new URL('/login', window.location.origin);
 
   // Listen for auth state changes and redirect to home on login
-  authUnsubscribe = supabase.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_IN') {
+  let recovering = new URLSearchParams(location.hash.slice(1)).get('type') === 'recovery';
+  authUnsubscribe = supabase.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      recovering = true;
+      setMode('reset');
+    } else if (event === 'SIGNED_IN' && !recovering) {
       sessionStorage.removeItem(returnPathKey);
       window.location.href = safeRedirect;
     }
@@ -176,34 +202,53 @@ import Footer from '../components/Footer.astro';
     }
   }
 
-  function setMode(nextMode: 'login' | 'register') {
+  const modes: Record<Mode, { title: string; subtitle: string; action: string }> = {
+    login: { title: 'Selamat Datang', subtitle: 'Masuk untuk melihat riwayat pesanan Anda.', action: 'Masuk' },
+    register: { title: 'Buat Akun', subtitle: 'Daftar dengan email dan kata sandi minimal 8 karakter.', action: 'Daftar Baru' },
+    forgot: { title: 'Lupa Kata Sandi', subtitle: 'Masukkan email akun Anda. Kami kirim tautan untuk membuat kata sandi baru.', action: 'Kirim Tautan' },
+    reset: { title: 'Kata Sandi Baru', subtitle: 'Buat kata sandi baru minimal 8 karakter.', action: 'Simpan Kata Sandi' },
+  };
+
+  function setMode(nextMode: Mode) {
     mode = nextMode;
-    const isRegister = mode === 'register';
-
-    // Mode daftar: tombol Masuk disembunyikan, tombol Daftar Baru jadi aksi utama.
-    btnLogin.classList.toggle('hidden', isRegister);
-    switchToLogin.classList.toggle('hidden', !isRegister);
-
-    if (authTitle) {
-      authTitle.textContent = isRegister ? 'Buat Akun' : 'Selamat Datang';
-    }
-    if (authSubtitle) {
-      authSubtitle.textContent = isRegister
-        ? 'Daftar untuk menyimpan riwayat pesanan dan checkout lebih cepat.'
-        : 'Masuk untuk melihat riwayat pesanan dan checkout lebih cepat.';
-    }
-
-    if (isRegister) {
-      btnRegister.classList.remove('border', 'border-ink', 'text-ink', 'hover:bg-ink', 'hover:text-ivory');
-      btnRegister.classList.add('bg-ink', 'text-ivory', 'hover:bg-oxblood');
-    } else {
-      btnRegister.classList.remove('bg-ink', 'text-ivory', 'hover:bg-oxblood');
-      btnRegister.classList.add('border', 'border-ink', 'text-ink', 'hover:bg-ink', 'hover:text-ivory');
-    }
-
+    const { title, subtitle, action } = modes[mode];
+    if (authTitle) authTitle.textContent = title;
+    if (authSubtitle) authSubtitle.textContent = subtitle;
+    btnLogin.textContent = action;
+    btnRegister.classList.toggle('hidden', mode !== 'login');
+    btnForgot.classList.toggle('hidden', mode !== 'login');
+    switchToLogin.classList.toggle('hidden', mode === 'login' || mode === 'reset');
+    document.getElementById('social-login')?.classList.toggle('hidden', mode === 'forgot' || mode === 'reset');
+    document.getElementById('email-field')?.classList.toggle('hidden', mode === 'reset');
+    document.getElementById('password-field')?.classList.toggle('hidden', mode === 'forgot');
+    emailInput.required = mode !== 'reset';
+    passwordInput.required = mode !== 'forgot';
+    passwordInput.minLength = mode === 'login' ? 1 : 8;
+    passwordInput.autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    passwordInput.placeholder = mode === 'login' ? 'Kata sandi Anda' : 'Minimal 8 karakter';
     form.dataset.mode = mode;
-    if (errorBox) errorBox.classList.add('hidden');
-    if (successBox) successBox.classList.add('hidden');
+    errorBox?.classList.add('hidden');
+    successBox?.classList.add('hidden');
+  }
+
+  async function requestReset() {
+    setLoading(btnLogin, true, '');
+    const { error } = await supabase.auth.resetPasswordForEmail(emailInput.value, { redirectTo: authReturnUrl.href });
+    setLoading(btnLogin, false, modes.forgot.action);
+    if (error) showError(authMessage(error));
+    else showSuccess('Jika email ini terdaftar, tautan untuk membuat kata sandi baru sudah dikirim. Periksa juga folder Spam.');
+  }
+
+  async function saveNewPassword() {
+    setLoading(btnLogin, true, '');
+    const { error } = await supabase.auth.updateUser({ password: passwordInput.value });
+    setLoading(btnLogin, false, modes.reset.action);
+    if (error) {
+      showError(authMessage(error));
+      return;
+    }
+    recovering = false;
+    window.location.href = '/';
   }
 
   async function signInWithEmail() {
@@ -215,7 +260,7 @@ import Footer from '../components/Footer.astro';
     });
 
     if (error) {
-      showError(error.message);
+      showError(authMessage(error));
       setLoading(btnLogin, false, 'Masuk');
     } else {
       sessionStorage.removeItem(returnPathKey);
@@ -229,7 +274,7 @@ import Footer from '../components/Footer.astro';
       return;
     }
 
-    setLoading(btnRegister, true, 'Daftar Baru');
+    setLoading(btnLogin, true, 'Daftar Baru');
     sessionStorage.setItem(returnPathKey, safeRedirect);
 
     const { error } = await supabase.auth.signUp({
@@ -238,11 +283,11 @@ import Footer from '../components/Footer.astro';
       options: { emailRedirectTo: authReturnUrl.href },
     });
 
-    setLoading(btnRegister, false, 'Daftar Baru');
+    setLoading(btnLogin, false, 'Daftar Baru');
 
     if (error) {
       sessionStorage.removeItem(returnPathKey);
-      showError(error.message);
+      showError(authMessage(error));
     } else {
       // Setelah pendaftaran, kembali ke mode masuk agar tidak bingung.
       setMode('login');
@@ -253,21 +298,15 @@ import Footer from '../components/Footer.astro';
   // --- SUBMIT: LOGIN ATAU DAFTAR SESUAI MODE ---
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (mode === 'register') {
-      await signUpWithEmail();
-    } else {
-      await signInWithEmail();
-    }
+    if (mode === 'register') await signUpWithEmail();
+    else if (mode === 'forgot') await requestReset();
+    else if (mode === 'reset') await saveNewPassword();
+    else await signInWithEmail();
   });
 
   // --- PINDAH KE MODE DAFTAR / JALANKAN DAFTAR ---
-  btnRegister.addEventListener('click', () => {
-    if (mode === 'login') {
-      setMode('register');
-      return;
-    }
-    form.requestSubmit();
-  });
+  btnRegister.addEventListener('click', () => setMode('register'));
+  btnForgot.addEventListener('click', () => setMode('forgot'));
 
   // --- KEMBALI KE MODE MASUK ---
   switchToLogin.addEventListener('click', (event) => {
@@ -275,7 +314,11 @@ import Footer from '../components/Footer.astro';
     setMode('login');
   });
 
-  setMode('login');
+  setMode(recovering ? 'reset' : 'login');
+  if (new URLSearchParams(location.hash.slice(1)).get('error_code') === 'otp_expired') {
+    setMode('forgot');
+    showError('Tautan sudah kedaluwarsa. Minta tautan baru.');
+  }
 
   // --- LOGIN WITH GOOGLE ---
   btnGoogle.addEventListener('click', async () => {
@@ -289,7 +332,7 @@ import Footer from '../components/Footer.astro';
 
     if (error) {
       sessionStorage.removeItem(returnPathKey);
-      showError(error.message);
+      showError(authMessage(error));
     }
   });
 </script>

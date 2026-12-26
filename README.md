@@ -7,6 +7,8 @@ Ballqish adalah produsen sepatu pantofel handmade dari Desa Sruni, Kecamatan Ged
 
 Keduanya memakai Supabase sebagai backend. Tidak ada server Node atau API sendiri yang berjalan di produksi.
 
+Perubahan terbaru dan langkah yang perlu dilakukan tim ada di [catatan pembaruan 26 Desember 2026](docs/pembaruan-2026-12-26/README.md).
+
 ## Daftar isi
 
 Dokumentasi ini mencakup:
@@ -29,6 +31,12 @@ Dokumentasi ini mencakup:
 Storefront menampilkan katalog, detail produk, blog, cart, wishlist, alamat pengiriman, checkout, dan riwayat pesanan. Admin mengelola produk, stok, pesanan, artikel, dan ringkasan penjualan.
 
 Ballqish-staging mendukung uji checkout QRIS melalui Midtrans Sandbox. Checkout pada Ballqish-project dinonaktifkan selama keputusan pembayaran produksi masih terbuka.
+
+### Mode katalog
+
+Selama checkout belum dikonfigurasi, toko tampil sebagai katalog: keranjang disembunyikan dan tombol beli menuju Shopee. Keranjang serta checkout kembali tampil otomatis setelah checkout diaktifkan. Selama memakai Midtrans Sandbox, halaman produk, keranjang, dan checkout menampilkan keterangan simulasi, dan tombol **Beli di Shopee** tetap menjadi jalur pembelian sungguhan.
+
+Kontak, media sosial, dan alamat Shopee diatur di `ecommerce/src/lib/store.mjs`. Isi `whatsapp` dengan format `628xxxxxxxxxx` setelah nomornya aktif. Selama kosong, tombol WhatsApp disembunyikan dan kontak diarahkan ke Instagram.
 
 ## Fitur utama
 
@@ -304,11 +312,23 @@ Aturan berikut berlaku untuk storefront dan admin:
 
 Jika RLS, fungsi `is_admin()`, atau RPC `create_order_secure` belum dibuat, fitur admin dan checkout akan gagal.
 
+### Verifikasi dua langkah dan riwayat admin
+
+Admin memasang verifikasi dua langkah di menu **Keamanan**. Setelah terpasang, `is_admin()` menolak sesi yang belum melewati langkah kedua. Jika ponsel admin hilang, hapus faktornya di Supabase, menu Authentication > Users. Perubahan produk, stok, pesanan, artikel, dan akses admin tercatat di `admin_audit_log`.
+
+### Header keamanan
+
+Header untuk halaman yang dirender Worker diatur di `ecommerce/src/lib/server/security.mjs`. File `public/_headers` hanya berlaku untuk file statis.
+
 ## Catatan pengembangan
 
 ### Status stok
 
 Skema Ballqish mendukung stok agregat dan stok per ukuran. Gunakan kontrol alokasi stok di admin agar reservasi, konfirmasi pembayaran, dan ketersediaan produk tetap konsisten.
+
+### Stok pesanan yang ditinggalkan
+
+Skrip opsional `supabase/production/enable_order_maintenance_cron.sql` menjalankan pelepasan reservasi kedaluwarsa sesuai aturan checkout. Pesanan Sandbox ditandai sebagai simulasi. Pesanan yang lunas tetap mengurangi stok dan masuk laporan setelah selesai, sesuai alur demo.
 
 ### Pembayaran
 
@@ -320,7 +340,7 @@ Modul pengrajin dan bahan tidak menjadi bagian dari skema Ballqish yang baru.
 
 ### Pengujian
 
-Jalankan build kedua aplikasi dan lint admin. Uji toko menggunakan `node --test scripts/input-validation.test.mjs scripts/midtrans-webhook.test.mjs scripts/shipping.test.mjs` dari folder `ecommerce`. Untuk uji database lokal, jalankan `node supabase/tests/run-local.mjs` dari root setelah mengisi `BALLQISH_PGLITE_MODULE` dengan lokasi modul PGlite lokal. Verifikasi integrasi pembayaran pada Sandbox.
+Jalankan build kedua aplikasi dan lint admin. Uji toko menggunakan `node --test scripts/input-validation.test.mjs scripts/midtrans-webhook.test.mjs scripts/shipping.test.mjs scripts/store.test.mjs` dari folder `ecommerce`. Untuk uji database lokal, jalankan `node supabase/tests/run-local.mjs` dari root setelah mengisi `BALLQISH_PGLITE_MODULE` dengan lokasi modul PGlite lokal. Verifikasi integrasi pembayaran pada Sandbox.
 
 ## Kontribusi
 

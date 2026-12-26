@@ -1,6 +1,10 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { isStaging, supabase, usesBallqishSchema } from '../../lib/supabase';
+import { store } from '../../lib/store.mjs';
+import { siteOrigin } from '../../lib/site';
+import Footer from '../../components/Footer.astro';
+import { breadcrumbs, collections } from '../../lib/catalog';
 import { articleImageUrl, sanitizeArticleHtml, storefrontOrigin, storefrontPath } from '../../lib/sanitizeArticle';
 
 export async function getStaticPaths() {
@@ -24,8 +28,7 @@ const { data: article } = await supabase
   .single();
 
 if (!article) {
-  if (isStaging) return new Response('Artikel tidak ditemukan.', {status:404});
-  return Astro.redirect('/blog');
+  return Astro.rewrite('/404');
 }
 
 // Fetch linked featured products if any
@@ -48,14 +51,24 @@ const { data: otherArticles } = await supabase
 
 const configuredOrigin = isStaging ? process.env.BALLQISH_STAGING_STOREFRONT_ORIGIN : import.meta.env.PUBLIC_STOREFRONT_ORIGIN;
 const shareOrigin = storefrontOrigin(configuredOrigin || '', isStaging) ??
-  (isStaging ? storefrontOrigin(Astro.url.origin, true) : undefined) ?? 'https://ballqish-ecommerce.pages.dev';
+  (isStaging ? storefrontOrigin(Astro.url.origin, true) : undefined) ?? 'https://ballqish.com';
 const currentUrl = new URL(storefrontPath('blog', article.slug), shareOrigin).href;
 const coverImage = articleImageUrl(article.cover_image);
+const pageTitle = article.meta_title || article.title;
+const jsonLd = [breadcrumbs(siteOrigin, [{ name: 'Blog', path: '/blog' }, { name: article.title, path: storefrontPath('blog', article.slug) }]), {
+  '@context': 'https://schema.org', '@type': 'Article', headline: article.title, description: article.excerpt || undefined,
+  image: coverImage, datePublished: article.published_at, dateModified: article.updated_at || article.published_at,
+  author: { '@type': 'Organization', name: article.author_name || store.name },
+  publisher: { '@type': 'Organization', name: store.name }, mainEntityOfPage: currentUrl,
+}];
 ---
 
 <Layout 
-  title={`${article.meta_title || article.title} - Jurnal Ballqish`}
-  description={article.meta_description || article.excerpt || 'Baca artikel lengkap di Jurnal Ballqish Shoes.'}
+  title={pageTitle.length > 50 ? pageTitle : `${pageTitle} | Ballqish`}
+  description={article.meta_description || article.excerpt || 'Baca artikel lengkap di Jurnal Ballqish.'}
+  image={coverImage}
+  type="article"
+  jsonLd={jsonLd}
 >
 <div data-theme="editorial" theme-ui class="bg-ivory min-h-screen py-12 md:py-20">
     <div class="max-w-[780px] mx-auto px-6 md:px-10">
@@ -112,8 +125,13 @@ const coverImage = articleImageUrl(article.cover_image);
 
       {/* ============ ISI ARTIKEL — sans-serif, ukuran besar, di atas cream ============ */}
       <article class="article-body">
-        <div class="article-content" set:html={sanitizeArticleHtml(article.content)} />
+        <div class="article-content" set:html={sanitizeArticleHtml(article.content, article.title)} />
       </article>
+
+      <aside class="mt-14 border border-line bg-bone/40 p-6 text-[17px] leading-relaxed text-ink/80">
+        <h2 class="text-[20px] font-semibold text-ink">Cari sepatu pantofel?</h2>
+        <p class="mt-2">Lihat {Object.entries(collections).map(([key, { name }], index) => <>{index > 0 && ' dan '}<a href={`/koleksi/${key}`} class="underline underline-offset-4 hover:text-oxblood">{name.toLowerCase()}</a></>)} buatan pengrajin Desa Sruni, atau <a href="/grosir" class="underline underline-offset-4 hover:text-oxblood">pesan grosir mulai 10 pasang</a>.</p>
+      </aside>
 
       {/* Social Share Bar */}
       <div class="mt-16 pt-8 pb-8 border-t border-b border-line flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -162,7 +180,7 @@ const coverImage = articleImageUrl(article.cover_image);
             {featuredProducts.map(prod => (
               <div class="flex flex-col gap-3">
                 <div class="aspect-[4/5] bg-bone overflow-hidden">
-                  <img src={prod.image} alt={prod.name} class="w-full h-full object-cover hover:scale-105 transition-transform duration-700" />
+                  <img src={prod.image_url || prod.image} alt={prod.name} loading="lazy" class="w-full h-full object-cover hover:scale-105 transition-transform duration-700" />
                 </div>
                 <div>
                   <h4 class="text-[20px] font-normal text-ink line-clamp-1">{prod.name}</h4>
@@ -206,6 +224,8 @@ const coverImage = articleImageUrl(article.cover_image);
 
     </div>
   </div>
+
+  <Footer />
 
   <style is:inline>
     /* ============================================================

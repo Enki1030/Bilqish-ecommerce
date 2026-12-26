@@ -44,6 +44,7 @@ try {
     create role anon; create role authenticated; create role service_role;
     create schema auth; create schema storage;
     create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table auth.mfa_factors(id uuid primary key default gen_random_uuid(),user_id uuid,status text);
     create table storage.buckets(id text primary key,name text,public boolean);
     create table storage.objects(id uuid primary key,bucket_id text,name text);
     alter table storage.objects enable row level security;

@@ -4,6 +4,12 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import { catalogFields, usesBallqishSchema, supabase } from '../../lib/supabase';
 import { products as defaultProducts } from '../../data/products';
+import { isCheckoutOpen, isPaymentSimulated } from '../../lib/server/store-mode';
+import { siteOrigin } from '../../lib/site';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import { breadcrumbs, collectionOf, collections, loadCatalog, productHeading } from '../../lib/catalog';
+import { b2bMinimum, contactChannel, store } from '../../lib/store.mjs';
 
 if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -64,12 +70,20 @@ if (!product) {
       model: fb.model || 'G'
     };
   } else {
-    return Astro.redirect('/404');
+    return Astro.rewrite('/404');
   }
 }
 
 // Convert sizes array from JSON string if needed, or if it's already an array
-const stagingAvailability = usesBallqishSchema ? await supabase.rpc('get_catalog_availability', { product: product.id }) : null;
+const [stagingAvailability, soleResult, catalog] = await Promise.all([
+  usesBallqishSchema ? supabase.rpc('get_catalog_availability', { product: product.id }) : null,
+  supabase.from('sole_options').select('id, type, name, image_url').eq('is_active', true),
+  loadCatalog(),
+]);
+const collectionSlug = collectionOf(product);
+const collection = collections[collectionSlug];
+const related = catalog.filter(item => item.id !== product.id)
+  .sort((a, b) => Number(collectionOf(b) === collectionSlug) - Number(collectionOf(a) === collectionSlug)).slice(0, 4);
 const availabilityBySize: Record<string,number> = Object.fromEntries(
   (stagingAvailability?.data ?? []).map(({ size, available }) => [size, Number(available)])
 );
@@ -105,16 +119,7 @@ if (!usesBallqishSchema && product.stock == null) {
 }
 
 // Opsi insole/outsole diatur global oleh admin (gambar + nama).
-let soleOptions: any[] = [];
-try {
-  const { data: soleData } = await supabase
-    .from('sole_options')
-    .select('id, type, name, image_url')
-    .eq('is_active', true);
-  soleOptions = soleData || [];
-} catch (e) {
-  soleOptions = [];
-}
+const soleOptions: any[] = soleResult.data || [];
 
 // Produk lama yang belum punya kolom is_b2b tetap dianggap mendukung B2B.
 const productIsB2b = product.is_b2b !== false;
@@ -136,21 +141,42 @@ const insoleOptions = configuredInsoleOptions.length > 0 ? configuredInsoleOptio
 
 const allImages = [product.image_url, ...galleryList].filter(Boolean);
 const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK):[\s\S]*?-->/g, '').trim();
+const checkoutOpen = isCheckoutOpen(Astro.url);
+const simulated = isPaymentSimulated(Astro.url);
+const wholesale = contactChannel(`Halo Ballqish, saya ingin pesan grosir ${product.name} (minimal ${b2bMinimum} pasang)`);
+const material = product.material?.trim() || 'Kulit sintetis PU';
+const materialText = material[0].toLowerCase() + material.slice(1);
+// Judul lama hanya berisi kode model, mis. "G21 | Ballqish", jadi dilengkapi di sini.
+const savedTitle = product.seo_title?.trim() ?? '';
+const seoTitle = /pantofel/i.test(savedTitle) ? savedTitle : `Sepatu Pantofel Pria ${savedTitle || `${product.name} | Ballqish`}`;
+const seoDescription = product.seo_description?.trim()
+  || `${productHeading(product)} bahan ${materialText} buatan pengrajin Desa Sruni, Sidoarjo. Rp ${product.price.toLocaleString('id-ID')}, grosir mulai ${b2bMinimum} pasang.`;
+const productUrl = `${siteOrigin}/product/${product.id}`;
+const jsonLd = [{
+  '@context': 'https://schema.org', '@type': 'Product',
+  name: productHeading(product), sku: product.model || undefined, image: allImages, description: cleanDescription || seoDescription,
+  material, color: product.color || undefined, category: 'Sepatu pantofel pria',
+  brand: { '@type': 'Brand', name: store.name },
+  offers: {
+    '@type': 'Offer', url: productUrl, priceCurrency: 'IDR', price: product.price,
+    itemCondition: 'https://schema.org/NewCondition',
+    availability: `https://schema.org/${effectiveStock > 0 ? 'InStock' : 'OutOfStock'}`,
+  },
+}, breadcrumbs(siteOrigin, [
+  { name: collection.name, path: `/koleksi/${collectionSlug}` },
+  { name: productHeading(product), path: `/product/${product.id}` },
+])];
 const cartProduct = { id: product.id, name: product.name, price: product.price, image_url: product.image_url };
 
 ---
 
-<Layout title={`${product.name} - Ballqish Shoes`}>
+<Layout title={seoTitle} description={seoDescription} image={product.image_url} type="product" jsonLd={jsonLd}>
   <Header />
 
   <main data-theme="editorial" theme-ui class="flex-1 bg-ivory pb-28 md:pb-16">
     <div class="max-w-[1400px] mx-auto px-6 md:px-10 py-8 md:py-12">
 
-      {/* ---------- Kembali ke koleksi ---------- */}
-      <a href="/#collection" class="inline-flex items-center gap-2 mb-8 text-[11px] uppercase tracking-[0.25em] text-ink/60 hover:text-oxblood transition-colors">
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-        Koleksi
-      </a>
+      <Breadcrumbs trail={[{ name: collection.name, path: `/koleksi/${collectionSlug}` }, { name: product.name }]} />
 
       <div class="grid lg:grid-cols-12 gap-10 lg:gap-16">
 
@@ -159,7 +185,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 
           {/* Gambar utama 1:1 + badge */}
           <div class="relative aspect-square bg-bone overflow-hidden">
-            <img id="mainProductImage" src={product.image_url} alt={product.name} class="w-full h-full object-cover" />
+            <img id="mainProductImage" src={product.image_url} alt={productHeading(product)} fetchpriority="high" class="w-full h-full object-cover" />
             <span class="absolute bottom-4 left-4 bg-ivory/90 backdrop-blur-sm px-3 py-1.5 text-[10px] uppercase tracking-[0.25em] text-ink">
               Tampilan Utama
             </span>
@@ -177,7 +203,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
                     : 'border-gray-200 opacity-70 hover:opacity-100'
                 }`}
               >
-                <img src={imgSrc} alt={`Tampilan ${idx + 1}`} class="w-full h-full object-cover" />
+                <img src={imgSrc} alt={`${productHeading(product)}, tampilan ${idx + 1}`} loading="lazy" class="w-full h-full object-cover" />
               </button>
             ))}
           </div>
@@ -193,12 +219,12 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 
           {/* LEVEL 2 — Nama produk */}
           <h1 class="mt-4 text-[34px] md:text-[44px] font-bold leading-[1.1] text-ink">
-            {product.name}
+            {productHeading(product)}
           </h1>
 
           {/* LEVEL 3 — Material / sub judul */}
           <p class="mt-3 text-[15px] text-ink/60">
-            {product.model || product.type || 'Kulit Sapi Pilihan'}
+            {material}
           </p>
 
           {/* LEVEL 4 — Harga */}
@@ -208,14 +234,14 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 
           {/* LEVEL 5 — Deskripsi singkat */}
           <p class="mt-6 text-[14px] leading-[1.7] text-ink/65 line-clamp-4">
-            {cleanDescription || `Sepatu ${product.name} dari Ballqish dirancang dengan tingkat ketelitian tinggi. Model ${product.model} ini menghadirkan perpaduan material premium yang tahan lama.`}
+            {cleanDescription || `Sepatu ${product.name} dari Ballqish dirancang dengan tingkat ketelitian tinggi. Bagian atasnya memakai ${materialText} yang ringan dan mudah dirawat.`}
           </p>
 
           {/* LEVEL 6 — Pilihan ukuran */}
           <div class="mt-10">
             <div class="flex items-center justify-between mb-4">
               <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Ukuran (EU)</h2>
-              <a href="#size-chart" class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-ink/50 hover:text-oxblood transition-colors">
+              <a href="/#size-chart" class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-ink/50 hover:text-oxblood transition-colors">
                 Panduan ukuran
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15l6-6 4 4 8-8M21 5h-5M21 5v5"></path></svg>
               </a>
@@ -239,6 +265,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </p>
           </div>
 
+          {checkoutOpen && <>
           {/* LEVEL 7 — Beli satuan / B2B */}
           <div class="mt-10">
             <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50 mb-4">Jenis Pembelian</h2>
@@ -308,7 +335,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
                 <button type="button" id="qty-minus" class="px-5 py-3.5 text-ink/60 hover:bg-bone hover:text-ink transition-colors focus:outline-none cursor-pointer" aria-label="Kurangi jumlah">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
                 </button>
-                <input type="number" id="qty-input" value="1" min="1" max={effectiveStock} class="w-14 text-center text-[15px] font-medium text-ink focus:outline-none bg-transparent appearance-none border-none p-0" readonly />
+                <input type="number" id="qty-input" value="1" aria-label="Jumlah pasang" min="1" max={effectiveStock} class="w-14 text-center text-[15px] font-medium text-ink focus:outline-none bg-transparent appearance-none border-none p-0" readonly />
                 <button type="button" id="qty-plus" class="px-5 py-3.5 text-ink/60 hover:bg-bone hover:text-ink transition-colors focus:outline-none cursor-pointer" aria-label="Tambah jumlah">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
                 </button>
@@ -320,15 +347,29 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </div>
             <p id="b2b-size-note" class="hidden mt-3 text-[12px] text-ink/55 border-l-2 border-oxblood pl-3">Ukuran ini akan dibuat seragam untuk seluruh jumlah B2B.</p>
           </div>
+          </>}
 
-          {/* LEVEL 11 — Tombol aksi */}
-          <div class="mt-10 flex items-stretch gap-3">
-            <button id="add-to-cart-btn" class="flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-oxblood hover:border-oxblood transition-colors cursor-pointer">
+          {/* LEVEL 11 — Tombol aksi. Selama pembayaran masih simulasi, pembelian sungguhan tetap lewat Shopee. */}
+          {simulated && (
+            <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="mt-10 block bg-ink border border-ink text-ivory font-medium text-center text-[12px] uppercase tracking-[0.15em] px-4 py-4 hover:bg-oxblood hover:border-oxblood transition-colors">
+              Beli di Shopee
+            </a>
+          )}
+          <div class:list={['flex items-stretch gap-3', simulated ? 'mt-3' : 'mt-10']}>
+            {checkoutOpen ? <>
+            <button id="add-to-cart-btn" class={simulated
+              ? 'flex-1 min-w-0 bg-transparent border border-ink text-ink font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-ink hover:text-ivory transition-colors cursor-pointer'
+              : 'flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-oxblood hover:border-oxblood transition-colors cursor-pointer'}>
               Masukkan ke Tas
             </button>
             <button id="buy-now-btn" class="flex-1 min-w-0 bg-transparent border border-ink text-ink font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-ink hover:text-ivory transition-colors cursor-pointer">
-              Beli Sekarang
+              {simulated ? 'Coba Checkout' : 'Beli Sekarang'}
             </button>
+            </> : (
+              <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-center text-[12px] uppercase tracking-[0.15em] px-4 py-4 hover:bg-oxblood hover:border-oxblood transition-colors">
+                Beli di Shopee
+              </a>
+            )}
 
             {/* Wishlist */}
             <button
@@ -344,6 +385,20 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </button>
           </div>
 
+          {simulated && (
+            <div class="mt-6 border border-line bg-bone/40 p-4 text-[14px] leading-relaxed text-ink/75">
+              <p><strong class="text-ink">Checkout di situs ini masih simulasi.</strong> Anda bisa mencoba alur belanja sampai pembayaran QRIS. Tidak ada uang yang ditarik dan barang tidak dikirim.</p>
+            </div>
+          )}
+
+          {(!checkoutOpen || simulated) && (
+            <div class="mt-6 p-4 bg-bone/40 border border-line text-[14px] leading-relaxed text-ink/75">
+              <p>Pembelian eceran dilayani di toko Shopee Ballqish. Harga di Shopee dapat berbeda karena promo. Cari kode <strong>{product.model || product.name}</strong> dan pilih ukuran di sana.</p>
+              <p class="mt-2">Grosir mulai {b2bMinimum} pasang: <a href={wholesale.url} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">hubungi kami via {wholesale.label}</a>.</p>
+            </div>
+          )}
+
+          {checkoutOpen && <>
           {/* Info tambahan (dikendalikan JS, tidak disruptif) */}
           <div class="mt-6 p-4 bg-bone/40 border border-line">
             <div class="flex items-center justify-between gap-3">
@@ -355,19 +410,47 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
               Estimasi layanan J&T tersedia setelah tujuan dipilih.
             </p>
           </div>
+          </>}
 
         </div>
       </div>
     </div>
 
+    <div class="max-w-[1400px] mx-auto px-6 md:px-10 pb-12">
+      <section class="border-t border-line pt-10" aria-labelledby="spec-title">
+        <h2 id="spec-title" class="display-font text-3xl font-normal text-ink">Detail sepatu</h2>
+        <dl class="mt-6 grid max-w-3xl gap-x-12 text-[16px] sm:grid-cols-2">
+          {[
+            ['Model', collection.name],
+            ['Kode', product.model || product.name],
+            ['Bahan atas', material],
+            ['Warna', product.color],
+            ['Ukuran', sizes.length ? `EU ${sizes.join(', ')}` : null],
+            ['Berat', product.weight_grams ? `${product.weight_grams.toLocaleString('id-ID')} gram` : null],
+            ['Pembelian', productIsB2b ? `Satuan atau grosir mulai ${b2bMinimum} pasang` : 'Satuan'],
+          ].filter(([, value]) => value).map(([label, value]) => (
+            <div class="flex justify-between gap-6 border-b border-line py-3"><dt class="text-ink/75">{label}</dt><dd class="text-right font-medium text-ink">{value}</dd></div>
+          ))}
+        </dl>
+        <p class="mt-6 max-w-[68ch] text-[16px] leading-relaxed text-ink/75">Ukur panjang kaki lebih dulu dengan <a href="/#size-chart" class="underline underline-offset-4 hover:text-oxblood">panduan ukuran</a>. Tips merawat dan memilih pantofel tersedia di <a href="/blog" class="underline underline-offset-4 hover:text-oxblood">blog Ballqish</a>.</p>
+      </section>
+      {related.length > 0 && (
+        <section class="mt-16" aria-labelledby="related-title">
+          <h2 id="related-title" class="display-font text-3xl font-normal text-ink">Sepatu pantofel lainnya</h2>
+          <div class="mt-8 grid grid-cols-2 gap-x-6 gap-y-14 lg:grid-cols-4">{related.map(item => <ProductCard product={item} />)}</div>
+        </section>
+      )}
+    </div>
+
     {/* ---------- Mobile Sticky Buy Bar ---------- */}
     <div class="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-ivory px-4 py-3 border-t border-line flex items-center justify-between gap-3">
       <div>
-        <span class="text-[10px] text-ink/50 block uppercase tracking-wider">Total Harga</span>
+        <span class="text-[10px] text-ink/50 block uppercase tracking-wider">Harga</span>
         <span class="text-[15px] font-semibold text-ink leading-none">Rp {product.price.toLocaleString('id-ID')}</span>
       </div>
 
       <div class="flex items-center gap-2 flex-1 max-w-[260px]">
+        {checkoutOpen ? <>
         <button
           id="mobile-add-cart-btn"
           type="button"
@@ -375,13 +458,23 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
         >
           + Tas
         </button>
-        <button
+        {!simulated && <button
           id="mobile-buy-now-btn"
           type="button"
           class="flex-1 py-3 px-2 bg-ink text-ivory text-[11px] uppercase tracking-[0.15em] hover:bg-oxblood active:scale-95 transition-all text-center cursor-pointer"
         >
           Beli
-        </button>
+        </button>}
+        {simulated && (
+          <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-2 bg-ink text-ivory text-[11px] uppercase tracking-[0.1em] hover:bg-oxblood transition-colors text-center whitespace-nowrap">
+            Beli di Shopee
+          </a>
+        )}
+        </> : (
+          <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-2 bg-ink text-ivory text-[12px] uppercase tracking-[0.12em] hover:bg-oxblood transition-colors text-center">
+            Beli di Shopee
+          </a>
+        )}
       </div>
     </div>
   </main>
@@ -399,15 +492,14 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
     }
   </style>
 
-  <script define:vars={{ product: cartProduct, effectiveStock, availabilityBySize, usesBallqishSchema, supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL, supabaseKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY }}>
+  <script define:vars={{ b2bMinimum, product: cartProduct, effectiveStock, availabilityBySize, usesBallqishSchema, supabaseUrl: import.meta.env.PUBLIC_SUPABASE_URL, supabaseKey: import.meta.env.PUBLIC_SUPABASE_ANON_KEY }}>
     document.addEventListener('DOMContentLoaded', () => {
       let selectedSize = null;
       let quantity = 1;
       let purchaseMode = 'satuan';
       let currentMaxStock = effectiveStock;
-      // Minimum pembelian B2B: 10 pasang. Satuan tetap minimal 1.
-      const B2B_MIN = 10;
-      const B2B_STEP = 10;
+      // Minimum pembelian B2B diatur di lib/store.mjs. Satuan tetap minimal 1.
+      const minimum = () => purchaseMode === 'b2b' ? b2bMinimum : 1;
 
       // --- DOM Elements ---
       const sizeBtns = document.querySelectorAll('.size-btn');
@@ -458,7 +550,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
       function updatePurchaseMode(nextMode) {
         purchaseMode = nextMode;
         const isB2b = purchaseMode === 'b2b';
-        quantity = isB2b ? Math.min(B2B_MIN, currentMaxStock) : 1;
+        quantity = minimum();
 
         purchaseModeBtns.forEach(button => {
           const isActive = button.dataset.mode === purchaseMode;
@@ -475,20 +567,22 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
         b2bSizeNote?.classList.toggle('hidden', !isB2b);
         if (quantityNote) {
           quantityNote.innerHTML = isB2b
-            ? `Jumlah B2B: <span id="live-stock-count">${currentMaxStock}</span> pasang (kelipatan ${B2B_MIN})`
+            ? `Jumlah B2B: <span id="live-stock-count">${currentMaxStock}</span> pasang tersedia (minimal ${b2bMinimum})`
             : `Sisa stok: <span id="live-stock-count">${currentMaxStock}</span> pasang`;
         }
         if (qtyInput) qtyInput.value = quantity.toString();
         if (qtyInput) qtyInput.setAttribute('max', currentMaxStock.toString());
 
-        // B2B sudah di batas minimum (10) -> tombol minus dimatikan
-        if (btnMinus) {
-          btnMinus.disabled = isB2b;
-          btnMinus.style.opacity = isB2b ? '0.35' : '1';
-          btnMinus.style.cursor = isB2b ? 'not-allowed' : 'pointer';
-        }
-
+        updateMinus();
       }
+
+      function updateMinus() {
+        if (!btnMinus) return;
+        btnMinus.disabled = quantity <= minimum();
+        btnMinus.style.opacity = btnMinus.disabled ? '0.35' : '1';
+        btnMinus.style.cursor = btnMinus.disabled ? 'not-allowed' : 'pointer';
+      }
+      updateMinus();
 
       purchaseModeBtns.forEach(button => {
         button.addEventListener('click', () => {
@@ -523,20 +617,22 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 
       // --- Quantity Logic ---
       btnMinus?.addEventListener('click', () => {
-        if (purchaseMode === 'b2b') return; // sudah minimum 10
-        if (quantity > 1) {
+        if (purchaseMode === 'b2b') return;
+        if (quantity > minimum()) {
           quantity -= 1;
           if (qtyInput) qtyInput.value = quantity.toString();
+          updateMinus();
         }
       });
 
       btnPlus?.addEventListener('click', () => {
-        const increment = purchaseMode === 'b2b' ? B2B_STEP : 1;
+        const increment = minimum();
         if (quantity + increment <= currentMaxStock) {
           quantity += increment;
           if (qtyInput) qtyInput.value = quantity.toString();
+          updateMinus();
         } else {
-          if (window.showToast) window.showToast(purchaseMode === 'b2b' ? `Stok tidak cukup untuk menambah ${B2B_STEP} pasang` : 'Maksimal stok tercapai', 'error');
+          if (window.showToast) window.showToast('Maksimal stok tercapai', 'error');
         }
       });
 
@@ -601,7 +697,7 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
         const existingItemIndex = cart.findIndex(item => item.id === itemToAdd.id && item.mode === itemToAdd.mode && item.size === itemToAdd.size && item.outsole === itemToAdd.outsole && item.insole === itemToAdd.insole);
         
         const alreadyInCart = existingItemIndex > -1 ? cart[existingItemIndex].quantity : 0;
-        if (usesBallqishSchema && (quantity < (purchaseMode === 'b2b' ? B2B_MIN : 1)
+        if (usesBallqishSchema && (quantity < minimum()
             || quantity + (buyNow ? 0 : alreadyInCart) > currentMaxStock)) {
           window.showToast?.('Stok ukuran ini tidak mencukupi.', 'error');
           return;

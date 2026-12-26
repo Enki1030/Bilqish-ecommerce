@@ -1,0 +1,14 @@
+---
+interface Props { trail: { name: string; path?: string }[] }
+const { trail } = Astro.props;
+---
+<nav aria-label="Jejak halaman" class="mb-8 text-[14px] text-ink/75">
+  <ol class="flex flex-wrap gap-x-2 gap-y-1">
+    <li><a href="/" class="underline-offset-4 hover:text-oxblood hover:underline">Beranda</a></li>
+    {trail.map(({ name, path }) => (
+      <li class="flex gap-x-2"><span aria-hidden="true">/</span>
+        {path ? <a href={path} class="underline-offset-4 hover:text-oxblood hover:underline">{name}</a> : <span aria-current="page">{name}</span>}
+      </li>
+    ))}
+  </ol>
+</nav>

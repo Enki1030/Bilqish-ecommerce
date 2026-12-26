@@ -1,0 +1,20 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
+const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang pesanan');
+---
+<LegalLayout title="Syarat &amp; Ketentuan" updated="26 Desember 2026"
+  description="Ketentuan pembelian eceran dan grosir, harga, serta penukaran ukuran sepatu Ballqish.">
+  <h2>Tentang situs ini</h2>
+  <p>Situs ini menampilkan katalog sepatu pantofel {store.name}. Pembelian eceran saat ini dilayani melalui <a href={store.shopee} target="_blank" rel="noopener noreferrer">Shopee</a> dan mengikuti ketentuan Shopee, termasuk pembayaran, pengiriman, dan pengembalian dana.</p>
+  <h2>Simulasi pembayaran</h2>
+  <p>Bila checkout tersedia di situs ini, pembayarannya memakai Midtrans Sandbox untuk keperluan uji coba. Tidak ada uang yang ditarik, tidak ada barang yang dikirim, dan pesanan simulasi bukan perjanjian jual beli.</p>
+  <h2>Produk dan harga</h2>
+  <p>Bagian atas sepatu dibuat dari bahan kulit sintetis PU. Karena dikerjakan dengan tangan, tiap pasang dapat sedikit berbeda. Harga di situs belum termasuk ongkos kirim dan dapat berbeda dari harga promo di Shopee.</p>
+  <h2>Pesanan grosir</h2>
+  <p>Pesanan grosir dilayani mulai {b2bMinimum} pasang. Harga, penyesuaian logo, dan waktu produksi disepakati lebih dulu melalui <a href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>.</p>
+  <h2>Penukaran ukuran</h2>
+  <p>Ukuran dapat ditukar paling lambat 3 hari setelah paket diterima, selama sepatu masih mulus dan belum dipakai di luar ruangan.</p>
+  <h2>Hak konsumen</h2>
+  <p>Ketentuan ini tidak mengurangi hak Anda menurut peraturan perlindungan konsumen yang berlaku di Indonesia.</p>
+</LegalLayout>

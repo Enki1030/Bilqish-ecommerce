@@ -15,6 +15,8 @@ const address = { name: 'Fixture Buyer', phone: '0123', address: 'Synthetic addr
 const shipping = { cost: 15000, subtotal: 60000, weight: 800, origin: '001', destination: '002',
   service: 'EZ', reference: 'test-quote', expires_at: expires };
 
+const prices = {};
+
 async function role(name, user) {
   await db.exec('reset role');
   await query("select set_config('request.jwt.claims',$1,false)", [JSON.stringify({sub:user})]);
@@ -24,7 +26,7 @@ async function role(name, user) {
 async function checkout(user, key, fingerprint, product, size, qty = 1, method = 'digital') {
   return (await query('select public.create_reserved_order($1,$2,$3,$4,$5,$6,$7,$8) as id',
     [user,key,fingerprint,JSON.stringify([{product_id:product,size,quantity:qty}]),
-      JSON.stringify(address),JSON.stringify({...shipping,subtotal:60000*qty,weight:800*qty}),method,expires]))[0].id;
+      JSON.stringify(address),JSON.stringify({...shipping,subtotal:(prices[product] ?? 60000)*qty,weight:800*qty}),method,expires]))[0].id;
 }
 
 try {
@@ -32,6 +34,7 @@ try {
     create role anon; create role authenticated; create role service_role;
     create schema auth; create schema storage;
     create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+    create table auth.mfa_factors(id uuid primary key default gen_random_uuid(),user_id uuid,status text);
     create table storage.buckets(id text primary key,name text,public boolean);
     create table storage.objects(id uuid primary key,bucket_id text,name text);
     alter table storage.objects enable row level security;
@@ -45,8 +48,8 @@ try {
     try { await db.exec(await readFile(new URL(name,migrations),'utf8')); }
     catch(error) { throw Error(name + ': ' + error.message); }
   }
-  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,13);
-  console.log('PASS fresh schema contains 13 application tables');
+  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,14);
+  console.log('PASS fresh schema contains 14 application tables');
 
   await query("insert into auth.users values ($1,'buyer@example.test',now()),($2,'other@example.test',now()),($3,'admin@example.test',now())",[buyer,other,admin]);
   await db.exec("insert into public.admin_emails(email) values ('admin@example.test')");
@@ -179,6 +182,7 @@ try {
   assert.equal((await report('2022-09-01','2022-09-30')).totals.sales,0);
   assert.equal(combined.totals.sales,185000);
   assert.deepEqual(combined.costs,{total_lines:3,covered_lines:2,estimated_lines:1,gross_profit:105000});
+  assert.equal((await query('select is_simulation from public.orders where id=$1',[order]))[0].is_simulation,true);
   console.log('PASS sales report recognizes completion in WIB and combines marketplace sales with partial cost coverage');
   const dashboardReport=async (from,to)=>(await query(
     "select public.dashboard_sales_report(array['website','shopee'],$1,$2,'month') as result",[from,to]))[0].result;
@@ -239,6 +243,84 @@ try {
   await role('anon');
   assert.equal(await isPublished(),false);
   console.log('PASS article media follows publication state');
+
+  await db.exec('reset role');
+  const c=randomUUID();
+  await query(`insert into public.products(id,name,price,weight_grams,status,stock_mode,stock,sizes)
+    values ($1,'Abandoned test',60000,700,'active','aggregate',2,array['39'])`,[c]);
+  await role('service_role',buyer);
+  const abandoned=await checkout(buyer,randomUUID(),'c/39',c,'39');
+  await db.exec('reset role');
+  await query("update public.orders set hold_expires_at=now()-interval '1 minute' where id=$1",[abandoned]);
+  await role('authenticated',buyer);
+  await assert.rejects(query('select public.release_expired_orders()'),/permission denied/);
+  await role('service_role',buyer);
+  assert.deepEqual(await query('select public.release_expired_orders() as released'),[{released:1}]);
+  const simulated=await checkout(buyer,randomUUID(),'c/39/simulated',c,'39');
+  const simulatedPayment=(await query("select (public.start_payment_attempt($1,$2,$3,'snap')).external_order_id as id",[simulated,randomUUID(),buyer]))[0].id;
+  await query("select public.apply_sandbox_payment($1,'fixture-simulated','settlement',75000)",[simulatedPayment]);
+  await db.exec('reset role');
+  await query("update public.orders set stock_committed_at=now()-interval '25 hours' where id=$1",[simulated]);
+  await role('service_role',buyer);
+  assert.deepEqual(await query('select public.release_expired_orders() as released'),[{released:0}]);
+  await db.exec('reset role');
+  assert.equal((await query('select stock from public.products where id=$1',[c]))[0].stock,1);
+  assert.deepEqual(await query('select allocation_state,is_simulation from public.orders where id=$1',[simulated]),[{allocation_state:'committed',is_simulation:true}]);
+  console.log('PASS scheduled maintenance releases expired reservations and preserves paid Sandbox stock');
+
+  await role('authenticated',admin);
+  await query("select public.save_admin_product($1,$2)",[c,JSON.stringify({price:70000,description:'Teks panjang'})]);
+  prices[c]=70000;
+  const entry=(await query("select actor_email,action,label,changes from public.admin_audit_log where entity='products' and entity_id=$1 order by id desc limit 1",[c]))[0];
+  assert.deepEqual(entry,{actor_email:'admin@example.test',action:'update',label:'Abandoned test',
+    changes:{price:{dari:60000,menjadi:70000},description:'diubah'}});
+  await assert.rejects(query('delete from public.admin_audit_log'),/permission denied/);
+  await role('authenticated',other);
+  assert.deepEqual(await query('select * from public.admin_audit_log'),[]);
+  await db.exec('reset role');
+  assert.equal((await query("select count(*)::int as n from public.admin_audit_log where changes::text like '%Synthetic address%'"))[0].n,0);
+  console.log('PASS audit log records admin changes, hides customer data, and is read-only for admins');
+
+  await query("insert into auth.mfa_factors(user_id,status) values($1,'verified')",[admin]);
+  await role('authenticated',admin);
+  assert.deepEqual(await query('select public.is_admin() as ok'),[{ok:false}]);
+  await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:admin,aal:'aal2'})]);
+  assert.deepEqual(await query('select public.is_admin() as ok'),[{ok:true}]);
+  console.log('PASS an admin with a verified factor needs a second-step session');
+
+  await role('authenticated',other);
+  const address=text=>query("insert into public.user_addresses(user_id,recipient_name,recipient_phone,full_address) values($1,'A','08123456789',$2)",[other,text]);
+  await assert.rejects(address('A'.repeat(1001)),/user_addresses_text_limits/);
+  for (let i=0;i<20;i++) await address('Alamat '+i);
+  await assert.rejects(address('Alamat 21'),/Batas jumlah data/);
+  const fill=n=>query(`insert into public.cart_items(user_id,product_id,variant_key,mode,size,quantity)
+    select $1,$2,g::text,'retail','39',1 from generate_series(1,$3::int) g
+    on conflict (user_id,variant_key) do update set quantity=2`,[other,c,n]);
+  await assert.rejects(fill(101),/Batas jumlah data/);
+  await fill(100);
+  await fill(100);
+  assert.equal((await query('select count(*)::int as n from public.cart_items where quantity=2'))[0].n,100);
+  console.log('PASS customer text and row limits, with cart upserts still allowed at the limit');
+
+  await role('authenticated',admin);
+  await assert.rejects(query('select public.delete_my_account()'),/Akun admin/);
+  await db.exec('reset role');
+  const closing=randomUUID();
+  await query("insert into auth.users values($1,'closing@example.test',now())",[closing]);
+  await role('service_role',closing);
+  const last=await checkout(closing,randomUUID(),'c/39/closing',c,'39',1);
+  await role('authenticated',closing);
+  await assert.rejects(query('select public.delete_my_account()'),/Pesanan masih berjalan/);
+  await role('authenticated',admin);
+  await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:admin,aal:'aal2'})]);
+  await query("select public.advance_admin_order($1,'cancel')",[last]);
+  await role('authenticated',closing);
+  await query('select public.delete_my_account()');
+  await db.exec('reset role');
+  assert.deepEqual(await query('select id from auth.users where id=$1',[closing]),[]);
+  assert.deepEqual(await query('select user_id,customer_name,customer_phone,customer_address,customer_email,total_amount::int from public.orders where id=$1',[last]),
+    [{user_id:null,customer_name:'Akun dihapus',customer_phone:'-',customer_address:'-',customer_email:null,total_amount:85000}]);
+  console.log('PASS account deletion waits for active orders and keeps anonymous bookkeeping');
 } finally {
   await db.close();
 }

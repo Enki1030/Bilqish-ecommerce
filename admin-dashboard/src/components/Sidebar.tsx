@@ -7,7 +7,7 @@ import FigCraftIcon from './FigCraftIcon';
 export function AdminNav({ mobile = false }: { mobile?: boolean }) {
   return (
     <nav aria-label="Navigasi admin" className={mobile ? 'owner-bottom-nav' : 'admin-nav'}>
-      {navItems.map(({ to, label, shortLabel, icon }) => (
+      {navItems.filter(item => !mobile || !item.secondary).map(({ to, label, shortLabel, icon }) => (
         <NavLink key={to} to={to} className="admin-nav-link" aria-label={label} title={label}>
           <FigCraftIcon name={icon} />
           <span className="admin-label">{mobile ? shortLabel ?? label : label}</span>

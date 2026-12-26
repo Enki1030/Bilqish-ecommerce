@@ -1,8 +1,12 @@
+---
+import { isPaymentSimulated } from '../lib/server/store-mode';
+const simulated = isPaymentSimulated(Astro.url);
+---
 {/* MODALS — mengikuti desain Ballqish (ivory / ink / Bodoni Moda) */}
 <div id="store-drawers-overlay" class="fixed inset-0 bg-ink/50 backdrop-blur-sm z-[105] hidden transition-opacity duration-300"></div>
 
 {/* Cart Modal */}
-<div id="cart-modal" data-theme="editorial" role="dialog" aria-modal="true" aria-label="Keranjang belanja" inert class="fixed inset-y-0 right-0 w-full max-w-md bg-ivory z-[110] transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+<div id="cart-modal" data-theme="editorial" data-simulated={simulated ? 'true' : undefined} role="dialog" aria-modal="true" aria-label="Keranjang belanja" inert class="fixed inset-y-0 right-0 w-full max-w-md bg-ivory z-[110] transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
   <div class="px-6 py-5 border-b border-line flex justify-between items-center bg-ivory">
     <div>
       <span class="block text-[10px] uppercase tracking-[0.4em] text-brass mb-1.5">Keranjang</span>
@@ -22,8 +26,9 @@
       <span class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Subtotal pilihan</span>
       <span id="cart-total" class="text-[20px] font-semibold text-ink">Rp 0</span>
     </div>
+    {simulated && <p class="mb-4 text-[13px] leading-relaxed text-ink/75">Pembayaran masih simulasi. Tidak ada uang yang ditarik dan barang tidak dikirim.</p>}
     <button id="btn-checkout-wa" class="w-full bg-ink text-ivory text-[11px] uppercase tracking-[0.3em] py-4 hover:bg-oxblood transition-colors cursor-pointer">
-      Lanjut ke Pembayaran
+      {simulated ? 'Lanjut ke Simulasi Pembayaran' : 'Lanjut ke Pembayaran'}
     </button>
   </div>
 </div>
@@ -54,6 +59,7 @@
       <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path></svg>
     </button>
   </div>
+  {simulated && <p class="px-6 pt-5 text-[13px] leading-relaxed text-ink/75">Pesanan di situs ini adalah simulasi dan tidak dikirim. Pesanan Shopee dapat dilihat di aplikasi Shopee.</p>}
   <div id="orders-items" class="flex-1 overflow-y-auto p-6 space-y-4 bg-ivory">
     <div class="flex flex-col items-center justify-center h-full text-ink/35 mt-20">
       <svg class="w-14 h-14 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.3" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -65,6 +71,7 @@
 <script>
   import { usesBallqishSchema, supabase } from '../lib/supabase';
   import { checkoutUrl, mergeRemoteCartIntoLocal, readLocalCart, syncCartItem, removeRemoteCartItem, splitUnavailableProducts, variantKey } from '../lib/cart';
+  import { b2bMinimum } from '../lib/store.mjs';
 
   document.addEventListener('DOMContentLoaded', () => {
     let cart = readLocalCart().filter(item => item?.id?.length === 36);
@@ -193,7 +200,7 @@
                   </div>
                   <div class="flex items-end justify-between gap-3 mt-3">
                     <div class="inline-flex items-center border border-line">
-                      <button type="button" class="cart-qty-minus w-7 h-7 flex items-center justify-center text-ink/60 hover:text-oxblood disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" data-index="${i}" ${item.quantity <= 1 ? 'disabled' : ''} aria-label="Kurangi jumlah">&minus;</button>
+                      <button type="button" class="cart-qty-minus w-7 h-7 flex items-center justify-center text-ink/60 hover:text-oxblood disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" data-index="${i}" ${item.quantity <= (item.mode === 'b2b' ? b2bMinimum : 1) ? 'disabled' : ''} aria-label="Kurangi jumlah">&minus;</button>
                       <span class="w-8 text-center text-[12px] font-semibold text-ink">${escapeHtml(item.quantity)}</span>
                       <button type="button" class="cart-qty-plus w-7 h-7 flex items-center justify-center text-ink/60 hover:text-oxblood cursor-pointer" data-index="${i}" aria-label="Tambah jumlah">+</button>
                     </div>
@@ -301,7 +308,7 @@
       if (!item) return;
 
       if (minusBtn) {
-        if (item.quantity > 1) {
+        if (item.quantity > (item.mode === 'b2b' ? b2bMinimum : 1)) {
           item.quantity -= 1;
           void syncCartItem(item);
         }
@@ -534,7 +541,9 @@
       if ((window as any).openAddressModal) (window as any).openAddressModal();
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (urlParams.get('success') === 'true') {
-      if (window.showToast) window.showToast('Pembayaran Sukses! Pesanan Anda sedang diproses.', 'success');
+      if (window.showToast) window.showToast(cartModal.dataset.simulated
+        ? 'Simulasi pembayaran berhasil. Tidak ada uang yang ditarik dan barang tidak dikirim.'
+        : 'Pembayaran berhasil. Pesanan Anda sedang diproses.', 'success');
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   });

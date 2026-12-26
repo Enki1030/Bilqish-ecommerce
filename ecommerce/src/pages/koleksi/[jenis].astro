@@ -1,0 +1,44 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import { breadcrumbs, collectionOf, collections, loadCatalog, type CollectionSlug } from '../../lib/catalog';
+import { siteOrigin } from '../../lib/site';
+import { b2bMinimum } from '../../lib/store.mjs';
+
+export const getStaticPaths = () => Object.keys(collections).map(jenis => ({ params: { jenis } }));
+
+const slug = Astro.params.jenis as CollectionSlug;
+if (!Object.hasOwn(collections, slug)) return Astro.rewrite('/404');
+const collection = collections[slug];
+const products = (await loadCatalog()).filter(product => collectionOf(product) === slug);
+const [otherSlug, other] = Object.entries(collections).find(([key]) => key !== slug)!;
+const path = `/koleksi/${slug}`;
+const jsonLd = [breadcrumbs(siteOrigin, [{ name: collection.name, path }]), {
+  '@context': 'https://schema.org', '@type': 'ItemList', name: collection.heading,
+  itemListElement: products.map((product, index) => ({ '@type': 'ListItem', position: index + 1, url: `${siteOrigin}/product/${product.id}` })),
+}];
+---
+<Layout title={collection.title} description={collection.description} image={products[0]?.image} jsonLd={jsonLd}>
+  <Header />
+  <main data-theme="editorial" class="flex-1 bg-ivory text-ink">
+    <div class="mx-auto max-w-[1400px] px-6 py-10 md:px-10 md:py-14">
+      <Breadcrumbs trail={[{ name: collection.name }]} />
+      <h1 class="display-font text-4xl font-normal leading-tight md:text-5xl">{collection.heading}</h1>
+      <div class="mt-5 max-w-[68ch] space-y-3 text-[16px] leading-relaxed text-ink/75">
+        {collection.intro.map(paragraph => <p>{paragraph}</p>)}
+      </div>
+      {products.length ? (
+        <div class="mt-12 grid grid-cols-2 gap-x-6 gap-y-14 lg:grid-cols-4">
+          {products.map(product => <ProductCard product={product} />)}
+        </div>
+      ) : <p class="mt-12 border-y border-line py-16 text-center text-[16px] text-ink/75">Model ini sedang kosong.</p>}
+      <div class="mt-16 max-w-[68ch] border-t border-line pt-8 text-[16px] leading-relaxed text-ink/75">
+        <p>Mencari model lain? Lihat <a href={`/koleksi/${otherSlug}`} class="underline underline-offset-4 hover:text-oxblood">{other.name.toLowerCase()}</a>. Untuk {b2bMinimum} pasang atau lebih, buka halaman <a href="/grosir" class="underline underline-offset-4 hover:text-oxblood">grosir sepatu pantofel</a>. Belum yakin dengan ukurannya? Cek <a href="/#size-chart" class="underline underline-offset-4 hover:text-oxblood">panduan ukuran kaki</a>.</p>
+      </div>
+    </div>
+  </main>
+  <Footer />
+</Layout>
