@@ -9,6 +9,7 @@ import { readBoundedBody } from './request-body.mjs';
 import { demoProjectOrigin, getDemoCheckout } from './demo-checkout.mjs';
 import { readCheckoutRuntimeEnv } from './checkout-runtime-env.mjs';
 import { isWhatsAppNumber } from '../whatsapp.mjs';
+import { b2bMinimum } from '../store.mjs';
 
 export const prerender = false;
 
@@ -75,7 +76,7 @@ function parseItems(items: unknown): Item[] {
   return items.map(item => {
     if (!uuid(item?.product_id) || typeof item.size !== 'string' || !item.size.trim() || item.size.length > 40 ||
       !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 1000 ||
-      (item.insole_id != null && !uuid(item.insole_id)) || (item.outsole_id != null && !uuid(item.outsole_id))) {
+      (item.insole_id != null && (!uuid(item.insole_id) || item.quantity < b2bMinimum)) || (item.outsole_id != null && !uuid(item.outsole_id))) {
       throw new ShippingError('shipping_invalid_cart', 400);
     }
     return { product_id: item.product_id, size: item.size.trim(), quantity: item.quantity,

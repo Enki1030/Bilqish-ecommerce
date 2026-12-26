@@ -1,0 +1,61 @@
+---
+import LegalLayout from '../layouts/LegalLayout.astro';
+import { contactChannel, store } from '../lib/store.mjs';
+const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data pribadi saya');
+---
+<LegalLayout title="Kebijakan Privasi" updated="26 Desember 2026"
+  description="Data pribadi yang diproses situs Ballqish, tujuannya, pihak yang membantu memprosesnya, dan cara menghapus akun.">
+  <h2>Data yang kami proses</h2>
+  <ul>
+    <li><strong>Akun:</strong> alamat email, dan nama dari Google bila Anda masuk dengan Google.</li>
+    <li><strong>Pengiriman:</strong> nama penerima, nomor telepon, alamat, dan titik lokasi yang Anda simpan sendiri.</li>
+    <li><strong>Pesanan:</strong> produk, ukuran, jumlah, nilai pesanan, dan status pengiriman.</li>
+    <li><strong>Di perangkat Anda:</strong> daftar favorit, keranjang, dan sesi masuk disimpan di browser.</li>
+  </ul>
+  <h2>Untuk apa data dipakai</h2>
+  <p>Data dipakai untuk mengelola akun, menghitung ongkos kirim, memproses dan mengirim pesanan, serta menjawab pertanyaan Anda. Kami tidak menjual data pribadi.</p>
+  <h2>Pihak yang membantu memproses data</h2>
+  <ul>
+    <li>Supabase untuk akun dan basis data, serta Cloudflare untuk menayangkan situs.</li>
+    <li>Google untuk pilihan masuk dengan Google dan penyediaan huruf.</li>
+    <li>OpenStreetMap dan ipwhois.app untuk peta serta perkiraan lokasi ketika Anda mengisi alamat.</li>
+    <li>RajaOngkir, J&amp;T Express, dan Midtrans ketika pemesanan langsung di situs ini dibuka.</li>
+  </ul>
+  <p>Pembelian di Shopee mengikuti kebijakan privasi Shopee.</p>
+  <h2>Hak Anda</h2>
+  <p>Anda dapat meminta akses, perbaikan, atau penghapusan data pribadi sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Hubungi kami melalui <a href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>.</p>
+  <h2 id="hapus-akun">Hapus akun</h2>
+  <p>Menghapus akun akan menghapus email, alamat, dan keranjang Anda. Riwayat pesanan disimpan tanpa nama, telepon, dan alamat untuk pembukuan. Akun dengan pesanan yang masih berjalan baru bisa dihapus setelah pesanan selesai.</p>
+  <p><button type="button" id="delete-account" class="mt-2 border border-oxblood px-5 py-3 text-[14px] text-oxblood hover:bg-oxblood hover:text-ivory disabled:opacity-50 cursor-pointer">Hapus akun saya</button></p>
+  <p id="delete-account-status" role="status"></p>
+  <h2>Kontak</h2>
+  <p>{store.name}, {store.address.street}, {store.address.city}, {store.address.region} {store.address.postalCode}.</p>
+</LegalLayout>
+<script>
+  import { supabase } from '../lib/supabase';
+  const button = document.getElementById('delete-account') as HTMLButtonElement;
+  const status = document.getElementById('delete-account-status')!;
+  button.addEventListener('click', async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      location.href = '/login?redirect=' + encodeURIComponent('/kebijakan-privasi#hapus-akun');
+      return;
+    }
+    if (!await window.showConfirm({
+      eyebrow: 'Akun', title: 'Hapus akun permanen?', tone: 'danger', confirmLabel: 'Hapus akun', cancelLabel: 'Batal',
+      message: `Akun ${session.user.email} akan dihapus dan tidak bisa dikembalikan.`,
+    })) return;
+    button.disabled = true;
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) {
+      button.disabled = false;
+      status.textContent = error.message.includes('Pesanan masih berjalan')
+        ? 'Akun belum bisa dihapus karena masih ada pesanan yang berjalan.'
+        : 'Akun belum berhasil dihapus. Coba lagi, atau hubungi kami.';
+      return;
+    }
+    for (const key of ['ballqish_cart', 'ballqish_favs', 'ballqish_selected_address']) localStorage.removeItem(key);
+    await supabase.auth.signOut({ scope: 'local' });
+    status.textContent = 'Akun Anda sudah dihapus.';
+  });
+</script>

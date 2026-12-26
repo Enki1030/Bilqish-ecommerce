@@ -153,7 +153,7 @@ import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
             <label for="addr-recipient" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Nama Penerima *</label>
-            <input type="text" id="addr-recipient" required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Contoh: Budi Santoso" />
+            <input type="text" id="addr-recipient" maxlength="120" required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Contoh: Budi Santoso" />
           </div>
           <div>
             <label for="addr-phone" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">No. WhatsApp *</label>
@@ -163,17 +163,17 @@ import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
 
         <div>
           <label for="addr-full" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Alamat Lengkap (Nama Jalan, No. Rumah, RT/RW) *</label>
-          <textarea id="addr-full" rows="2" required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Jl. Terusan Buah Batu No. 45, RT 02/RW 04"></textarea>
+          <textarea id="addr-full" maxlength="1000" rows="2" required class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Jl. Terusan Buah Batu No. 45, RT 02/RW 04"></textarea>
         </div>
 
         <div class="grid grid-cols-2 gap-5">
           <div>
             <label for="addr-city" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Kota / Kabupaten</label>
-            <input type="text" id="addr-city" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Bandung" />
+            <input type="text" id="addr-city" maxlength="100" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Bandung" />
           </div>
           <div>
             <label for="addr-province" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Provinsi</label>
-            <input type="text" id="addr-province" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Jawa Barat" />
+            <input type="text" id="addr-province" maxlength="100" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Jawa Barat" />
           </div>
           <div>
             <label for="addr-postal" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Kode pos</label>
@@ -183,7 +183,7 @@ import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
 
         <div>
           <label for="addr-notes" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Patokan Kurir (Opsional)</label>
-          <input type="text" id="addr-notes" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Contoh: Pagar hitam, depan pos satpam" />
+          <input type="text" id="addr-notes" maxlength="300" class="w-full border border-line bg-white px-4 py-3 text-[13px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink" placeholder="Contoh: Pagar hitam, depan pos satpam" />
         </div>
 
         <div class="flex items-center gap-2.5 pt-1">

@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { httpsRedirect, securityHeaders } from '../src/lib/server/security.mjs';
+import { contactChannel, whatsappUrl } from '../src/lib/store.mjs';
+
+const site = 'https://ballqish.com';
+
+test('only plain HTTP on the storefront domain is redirected, keeping path and query', () => {
+  assert.equal(httpsRedirect(new URL('http://ballqish.com/login?redirect=%2Fblog'), null, site), 'https://ballqish.com/login?redirect=%2Fblog');
+  assert.equal(httpsRedirect(new URL('http://ballqish.com/'), 'http', site), 'https://ballqish.com/');
+  assert.equal(httpsRedirect(new URL('https://ballqish.com/'), 'http', site), null);
+  assert.equal(httpsRedirect(new URL('http://ballqish.com/'), 'https', site), null);
+  assert.equal(httpsRedirect(new URL('https://ballqish.com/'), null, site), null);
+  assert.equal(httpsRedirect(new URL('http://localhost:4321/'), null, site), null);
+  assert.equal(httpsRedirect(new URL('http://ballqish.com//evil.example/'), null, site), 'https://ballqish.com//evil.example/');
+});
+
+test('rendered pages enforce the content policy except while checkout loads Snap', () => {
+  assert.match(securityHeaders('/login')['Content-Security-Policy'], /frame-ancestors 'none'/);
+  assert.equal(securityHeaders('/checkout')['Content-Security-Policy'], undefined);
+  assert.ok(securityHeaders('/checkout')['Content-Security-Policy-Report-Only']);
+  assert.equal(securityHeaders('/')['X-Frame-Options'], 'DENY');
+});
+
+test('contact falls back to Instagram until a valid WhatsApp number is configured', () => {
+  assert.equal(whatsappUrl('Halo', ''), null);
+  assert.equal(whatsappUrl('Halo', '081234567890'), null);
+  assert.equal(contactChannel('Halo', '').label, 'Instagram');
+  assert.equal(contactChannel('Halo & apa', '6281200000000').url, 'https://wa.me/6281200000000?text=Halo%20%26%20apa');
+});

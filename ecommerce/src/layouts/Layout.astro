@@ -2,13 +2,22 @@
 import '../styles/global.css';
 import Toast from '../components/Toast.astro';
 import ConfirmDialog from '../components/ConfirmDialog.astro';
+import { siteOrigin } from '../lib/site';
+import { store } from '../lib/store.mjs';
 
 interface Props {
 	title: string;
 	description?: string;
+	image?: string;
+	type?: 'website' | 'article' | 'product';
+	noindex?: boolean;
+	preloadImage?: string;
+	jsonLd?: object;
 }
 
-const { title, description = 'Ballqish Shoes - The Best Quality' } = Astro.props;
+const { title, description = store.description, image, type = 'website', noindex = false, preloadImage, jsonLd } = Astro.props;
+const canonical = siteOrigin + (Astro.url.pathname.replace(/\/$/, '') || '/');
+const shareImage = new URL(image || '/og-ballqish.jpg', siteOrigin).href;
 ---
 
 <!doctype html>
@@ -31,6 +40,17 @@ const { title, description = 'Ballqish Shoes - The Best Quality' } = Astro.props
 		<link rel="icon" type="image/png" sizes="48x48" href="/favicon-ballqish-b.png" />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
+		{noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+		{preloadImage && <link rel="preload" as="image" href={preloadImage} fetchpriority="high" />}
+		<meta property="og:site_name" content={store.name} />
+		<meta property="og:locale" content="id_ID" />
+		<meta property="og:type" content={type} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={shareImage} />
+		<meta name="twitter:card" content="summary_large_image" />
+		{jsonLd && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
 	</head>
 	<body class="bg-ivory text-ink min-h-screen flex flex-col antialiased">
 		<slot />

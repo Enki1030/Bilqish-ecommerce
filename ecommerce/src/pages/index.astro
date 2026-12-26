@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import Layout from '../layouts/Layout.astro';
 import Header from '../components/Header.astro';
 import ProductCard from '../components/ProductCard.astro';
@@ -7,10 +6,11 @@ import Footer from '../components/Footer.astro';
 import AddressModal from '../components/AddressModal.astro';
 import { catalogFields, usesBallqishSchema, supabase } from '../lib/supabase';
 import { products as defaultProducts } from '../data/products';
-import bgPantofel from '../assets/backgroundpantofel.jpg';
+import { siteOrigin } from '../lib/site';
+import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
 import imgHero from '../assets/Pantofel_heroSection.jpg';
-import imgBertali from '../assets/bertali.png';
-import imgNontali from '../assets/non_tali.png';
+import imgBertali from '../assets/bertali-1280.webp';
+import imgNontali from '../assets/non_tali-1280.webp';
 import imgSol from '../assets/Sollembut.jpg';
 import imgProduksi from '../assets/tahap_produksi.jpg';
 import imgCraft3 from '../assets/Pantofel_3.jpg';
@@ -120,10 +120,21 @@ const fallbackArticles = [
   }
 ];
 
+const wholesale = contactChannel('Halo Tim Ballqish, saya tertarik untuk kerja sama grosir atau seragam instansi');
+const jsonLd = {
+  '@context': 'https://schema.org', '@type': 'ShoeStore',
+  '@id': siteOrigin + '/#toko', name: store.name, url: siteOrigin + '/', description: store.description,
+  image: siteOrigin + '/og-ballqish.jpg',
+  address: {
+    '@type': 'PostalAddress', streetAddress: store.address.street, addressLocality: store.address.city,
+    addressRegion: store.address.region, postalCode: store.address.postalCode, addressCountry: 'ID',
+  },
+  sameAs: [store.instagram, store.tiktok],
+};
 const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestArticles : fallbackArticles;
 ---
 
-<Layout title="Ballqish - Sepatu Pantofel Pria & Wanita Handmade Sidoarjo | Grosir & Eceran">
+<Layout title="Ballqish - Sepatu Pantofel Pria Handmade Sidoarjo | Grosir & Eceran" description={store.description} jsonLd={jsonLd} preloadImage={imgHero.src}>
   <Header transparent={true} />
 
   <main data-theme="editorial" class="flex-1 bg-ivory text-ink">
@@ -153,13 +164,9 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
               BALLQISH
             </span>
 
-            {/* Eyebrow / Label Kategori */}
-            <span class="block text-[10px] uppercase tracking-[0.4em] text-ivory/85 md:text-brass mb-6">
-              Musim Gugur / Dingin 2026
-            </span>
-
-            {/* Judul Hero — Bodoni Moda 400, line-height 0.92 */}
+            {/* Label kategori berada di dalam h1 agar judul halaman menyebut produknya */}
             <h1 class="font-serif text-6xl md:text-8xl leading-[0.92] text-ivory md:text-ink">
+              <span class="block text-[10px] uppercase tracking-[0.4em] text-ivory/85 md:text-brass mb-6 hero-eyebrow">Sepatu pantofel pria handmade Sidoarjo</span>
               Wibawa
               <span class="block italic text-[#f0d5d5] md:text-oxblood">yang tenang</span>
               <span class="block">sebuah pantofel.</span>
@@ -167,7 +174,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
             {/* Body — Manrope 400, 16px, line-height 1.625, ink 70% */}
             <p class="hero-bodycopy mt-8">
-              Dua ratus delapan belas proses buatan tangan. Tujuh minggu di atas last. Sepatu formal dari atelier kami di Milan, dibuat untuk diganti solnya, bukan diganti sepatunya.
+              Sepatu pantofel pria buatan tangan pengrajin Desa Sruni, Sidoarjo. Bahan kulit sintetis PU yang ringan dan mudah dirawat, dengan sol empuk anti-licin untuk dipakai seharian.
             </p>
 
             {/* CTA */}
@@ -193,16 +200,17 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             <div class="w-full max-w-[750px] ml-auto aspect-[4/5] md:aspect-[5/7] bg-bone overflow-hidden">
               <img
                 src={imgHero.src}
-                alt="Sepatu Pantofel Ballqish Sidoarjo"
+                alt="Sepatu pantofel pria hitam"
+                fetchpriority="high"
                 class="w-full h-full object-cover"
               />
             </div>
 
             {/* Kotak statistik (desktop only) */}
             <div class="hidden lg:flex absolute -left-6 bottom-12 w-[224px] p-6 bg-ivory flex-col justify-center">
-              <span class="font-serif block text-[48px] leading-none text-oxblood">218</span>
+              <span class="font-serif block text-[48px] leading-none text-oxblood">{b2bMinimum}</span>
               <span class="block text-[10px] uppercase tracking-[0.3em] text-ink/50 mt-3">
-                Pasang Dirakit
+                Pasang Minimal Grosir
               </span>
             </div>
           </div>
@@ -221,8 +229,8 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
         </div>
 
         <div class="py-2">
-          <h3 class="display-font text-[19px] font-normal text-ink">Ribuan Pasang Terjual</h3>
-          <p class="text-[13px] text-ink/60 mt-1.5">Teruji Awet oleh Guru &amp; PNS</p>
+          <h3 class="display-font text-[19px] font-normal text-ink">Bahan Kulit Sintetis PU</h3>
+          <p class="text-[13px] text-ink/60 mt-1.5">Ringan &amp; Mudah Dirawat</p>
         </div>
 
         <div class="py-2">
@@ -294,13 +302,18 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
               (product.model ? product.model[0].toUpperCase() : 'G');
             const categoryTag = modelType === 'T' ? 'dengan-tali' : 'tanpa-tali';
             return (
-              <div class="catalog-product-item" data-category={categoryTag}>
+              <div class="catalog-product-item" data-category={categoryTag}
+                data-search={[product.name, product.model, product.category, product.color, product.material].filter(Boolean).join(' ').toLowerCase()}>
                 <ProductCard product={product} />
               </div>
             );
           })}
         </div>
       )}
+      <div id="search-empty" class="hidden border-y border-line py-16 text-center" role="status">
+        <p class="text-[16px] text-ink/75">Sepatu yang dicari belum ditemukan.</p>
+        <button type="button" id="search-reset" class="mt-4 text-[13px] text-ink underline underline-offset-4 hover:text-oxblood cursor-pointer">Tampilkan semua sepatu</button>
+      </div>
 
     </section>
 
@@ -316,12 +329,13 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
         <div class="group flex flex-col">
           <div class="w-full aspect-[16/9] bg-bone overflow-hidden relative">
-            <Image
-              src={imgNontali}
+            <img
+              src={imgNontali.src}
               alt="Pantofel tanpa tali Ballqish"
-              width={1280}
-              format="webp"
-              quality={82}
+              width={imgNontali.width}
+              height={imgNontali.height}
+              loading="lazy"
+              decoding="async"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out"
             />
           </div>
@@ -331,20 +345,21 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             <p class="text-sm text-ink/60 leading-relaxed mb-4">
               Praktis dilepas-pasang, sol empuk ringan, ideal untuk guru &amp; PNS bertugas harian.
             </p>
-            <button data-filter-category="tanpa-tali" class="category-filter-shortcut text-[11px] uppercase tracking-[0.25em] text-ink border-b border-ink pb-1 transition-colors hover:text-oxblood hover:border-oxblood">
-              Lihat Model
-            </button>
+            <a href="/koleksi/tanpa-tali" class="self-start text-[11px] uppercase tracking-[0.25em] text-ink border-b border-ink pb-1 transition-colors hover:text-oxblood hover:border-oxblood">
+              Lihat pantofel tanpa tali
+            </a>
           </div>
         </div>
 
         <div class="group flex flex-col">
           <div class="w-full aspect-[16/9] bg-bone overflow-hidden relative">
-            <Image
-              src={imgBertali}
+            <img
+              src={imgBertali.src}
               alt="Pantofel bertali Ballqish"
-              width={1280}
-              format="webp"
-              quality={82}
+              width={imgBertali.width}
+              height={imgBertali.height}
+              loading="lazy"
+              decoding="async"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out"
             />
           </div>
@@ -354,9 +369,9 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             <p class="text-sm text-ink/60 leading-relaxed mb-4">
               Klasik, rapi, dan gagah. Cocok untuk wisuda, sidang skripsi, dan acara formal instansi.
             </p>
-            <button data-filter-category="dengan-tali" class="category-filter-shortcut text-[11px] uppercase tracking-[0.25em] text-ink border-b border-ink pb-1 transition-colors hover:text-oxblood hover:border-oxblood">
-              Lihat Model
-            </button>
+            <a href="/koleksi/bertali" class="self-start text-[11px] uppercase tracking-[0.25em] text-ink border-b border-ink pb-1 transition-colors hover:text-oxblood hover:border-oxblood">
+              Lihat pantofel bertali
+            </a>
           </div>
         </div>
 
@@ -481,7 +496,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
               <div>
                 <h3 class="display-font text-2xl font-normal mb-2.5">Diskon Grosir Khusus</h3>
                 <p class="text-[15px] text-ivory/80 leading-relaxed">
-                  Minimal order 12 pasang dengan harga langsung pabrik.
+                  Minimal order {b2bMinimum} pasang dengan harga langsung dari pengrajin.
                 </p>
               </div>
               <div>
@@ -495,13 +510,14 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             {/* CTA — tombol ivory agar kontras di atas foto/merah */}
             <div class="mt-12">
               <a
-                href="https://wa.me/6281234567890?text=Halo%20Tim%20B2B%20Ballqish,%20saya%20tertarik%20untuk%20kerja%20sama%20grosir%2Fseragam%20instansi"
+                href={wholesale.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 class="inline-flex items-center justify-center bg-ivory text-ink px-8 py-4 text-[11px] uppercase tracking-[0.3em] transition-colors duration-300 hover:bg-brass hover:text-ink"
               >
-                Hubungi Tim B2B via WhatsApp
+                Hubungi Kami via {wholesale.label}
               </a>
+              <a href="/grosir" class="ml-1 mt-5 inline-block px-1 py-2 text-[15px] text-ivory underline underline-offset-4">Cara pesan grosir</a>
             </div>
           </div>
         </div>
@@ -617,6 +633,25 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
       </div>
     </section>
+    {/* TENTANG KAMI */}
+    <section id="about" class="pb-24">
+      <div class="max-w-[1400px] mx-auto px-6 md:px-10 grid md:grid-cols-2 gap-10 md:gap-16 border-t border-line pt-16">
+        <div>
+          <span class="block text-[10px] uppercase tracking-[0.4em] text-brass mb-5">Tentang Kami</span>
+          <h2 class="display-font text-4xl md:text-5xl font-normal text-ink leading-[1.25]">Produsen Pantofel dari Desa Sruni</h2>
+        </div>
+        <div class="text-[16px] leading-relaxed text-ink/75">
+          <p>Ballqish adalah produsen sepatu pantofel pria di {store.address.street}, {store.address.city}. Sepatu kami dibuat dengan bahan kulit sintetis PU dan dijual langsung oleh pengrajin, baik satuan maupun grosir mulai {b2bMinimum} pasang.</p>
+          <p class="mt-4">Toko di tempat produksi buka {store.hours}.</p>
+          <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-3 text-[15px]">
+            <li><a href={store.shopee} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">Belanja di Shopee</a></li>
+            <li><a href={store.instagram} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">Instagram</a></li>
+            <li><a href={store.tiktok} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">TikTok</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
     {/* SECTION 9: FAQ — dipisah garis saja, tanpa kotak putih */}
     <section id="faq" class="pb-24">
       <div class="max-w-3xl mx-auto px-6 md:px-10">
@@ -655,7 +690,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
               <span class="shrink-0 text-ink/40 transition-transform duration-300 group-open:rotate-180">↓</span>
             </summary>
             <p class="text-[15px] text-ink/65 font-normal leading-relaxed pb-7 pr-10">
-              Tentu bisa. Sebagai produsen tangan pertama di Sidoarjo, kami melayani pesanan partai besar (B2B) dengan harga grosir khusus, custom logo instansi, serta invoice resmi.
+              Tentu bisa. Sebagai produsen tangan pertama di Sidoarjo, kami melayani pesanan partai besar (B2B) dengan harga grosir khusus mulai {b2bMinimum} pasang, custom logo instansi, serta invoice resmi.
             </p>
           </details>
 
@@ -721,6 +756,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
   <Footer />
 
   <style>
+    #hero .hero-eyebrow { font-family: "Manrope", ui-sans-serif, system-ui, sans-serif !important; line-height: 1.6; }
     .hero-collection-cta {
       background-color: #5a1a1c;
       color: #fff;
@@ -756,11 +792,16 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
     document.addEventListener('DOMContentLoaded', () => {
       const catalogTabs = document.querySelectorAll('.catalog-tab');
       const catalogProducts = document.querySelectorAll('.catalog-product-item');
-      const shortcutCategoryBtns = document.querySelectorAll('.category-filter-shortcut');
       
       const addToCartBtns = document.querySelectorAll('.add-to-cart');
       // Tab Switcher with Underline Indicator Active State
+      const searchInputs = document.querySelectorAll<HTMLInputElement>('[data-product-search] input[name="q"]');
+      let activeTab = 'all';
+      let query = new URLSearchParams(location.search).get('q')?.trim().toLowerCase() ?? '';
+
       function filterProducts(categoryTab) {
+        activeTab = categoryTab;
+        let visible = 0;
         catalogTabs.forEach(tab => {
           const isActive = (tab as HTMLButtonElement).dataset.tab === categoryTab;
           if (isActive) {
@@ -774,27 +815,37 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
         catalogProducts.forEach(product => {
           const pCat = product.getAttribute('data-category');
-          if (categoryTab === 'all' || pCat === categoryTab) {
+          const text = product.getAttribute('data-search') ?? '';
+          if ((categoryTab === 'all' || pCat === categoryTab) && query.split(/\s+/).every(word => text.includes(word))) {
+            visible++;
             product.classList.remove('hidden');
           } else {
             product.classList.add('hidden');
           }
         });
+        document.getElementById('search-empty')?.classList.toggle('hidden', visible > 0 || catalogProducts.length === 0);
       }
+
+      function search(value: string) {
+        query = value.trim().toLowerCase();
+        searchInputs.forEach(input => { if (input.value !== value) input.value = value; });
+        filterProducts(query ? 'all' : activeTab);
+      }
+      searchInputs.forEach(input => {
+        input.addEventListener('input', () => search(input.value));
+        input.form?.addEventListener('submit', event => {
+          event.preventDefault();
+          search(input.value);
+          document.getElementById('collection')?.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+      document.getElementById('search-reset')?.addEventListener('click', () => { activeTab = 'all'; search(''); });
+      if (query) filterProducts('all');
 
       catalogTabs.forEach(tab => {
         tab.addEventListener('click', () => {
           const categoryTab = (tab as HTMLButtonElement).dataset.tab || 'all';
           filterProducts(categoryTab);
-        });
-      });
-
-      shortcutCategoryBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-          const cat = (btn as HTMLButtonElement).dataset.filterCategory || 'all';
-          filterProducts(cat);
-          const grid = document.getElementById('product-grid');
-          if (grid) grid.scrollIntoView({ behavior: 'smooth' });
         });
       });
 

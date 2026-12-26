@@ -1,0 +1,17 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+---
+<Layout title="Halaman tidak ditemukan - Ballqish" noindex>
+  <Header />
+  <main data-theme="editorial" class="flex-1 bg-ivory px-6 py-24 text-center text-ink">
+    <h1 class="display-font text-4xl md:text-5xl font-normal leading-tight">Halaman tidak ditemukan</h1>
+    <p class="mx-auto mt-5 max-w-md text-[16px] leading-relaxed text-ink/75">Produk atau artikel ini mungkin sudah tidak tersedia, atau alamatnya berubah.</p>
+    <div class="mt-9 flex flex-wrap justify-center gap-4">
+      <a href="/#collection" class="bg-ink px-7 py-4 text-[13px] text-ivory hover:bg-oxblood transition-colors">Lihat koleksi sepatu</a>
+      <a href="/blog" class="border border-ink px-7 py-4 text-[13px] text-ink hover:bg-ink hover:text-ivory transition-colors">Baca blog</a>
+    </div>
+  </main>
+  <Footer />
+</Layout>
