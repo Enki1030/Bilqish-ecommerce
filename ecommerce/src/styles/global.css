@@ -4,6 +4,42 @@
 
 @import "tailwindcss";
 
+:where(.article-cover-card:not(.hidden)) {
+  display: flex;
+}
+
+.article-cover-card {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 4 / 5;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: #1a1512;
+}
+
+.article-cover-card:focus-visible {
+  outline: 2px solid #5a1a1c;
+  outline-offset: 3px;
+}
+
+.article-cover-caption {
+  position: relative;
+  z-index: 1;
+}
+
+.article-cover-caption::before {
+  position: absolute;
+  z-index: -1;
+  inset: -24px 0 0;
+  content: "";
+  background: linear-gradient(to bottom, transparent, rgb(26 21 18 / 88%) 40%, #1a1512);
+  backdrop-filter: blur(3px);
+  mask-image: linear-gradient(to bottom, transparent, #000 32%);
+  pointer-events: none;
+}
+
 @theme {
   /* ==========================================================
      BALLQISH EDITORIAL PALETTE (sesuai design system Figma)
