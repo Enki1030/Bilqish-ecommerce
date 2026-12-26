@@ -37,14 +37,14 @@ const { product } = Astro.props;
   </button>
 
   {/* Fotografi portrait 4:5 — tanpa kartu/kotak, langsung di atas background */}
-  <div class="relative w-full aspect-[4/5] bg-bone overflow-hidden border border-bone">
+  <div class="relative w-full aspect-[4/5] bg-white overflow-hidden border border-bone">
     {product.image ? (
       <img
         src={product.image}
         alt={productHeading(product)}
         loading="lazy"
         decoding="async"
-        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms] ease-out"
+        class="w-full h-full object-contain"
       />
     ) : (
       <div class="w-full h-full bg-bone flex flex-col items-center justify-center text-ink/40">
