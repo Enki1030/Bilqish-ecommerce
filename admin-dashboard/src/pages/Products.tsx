@@ -1171,6 +1171,15 @@ export default function Products() {
                       <option value="archived">Diarsipkan (Katalog Lama)</option>
                     </OwnerSelect>
                   </div>
+                  <div>
+                    <label htmlFor="product-marketplace-url" className="block text-[14px] font-semibold text-[#333333] mb-2">URL marketplace (opsional)</label>
+                    <input id="product-marketplace-url" type="url" maxLength={2048}
+                      value={marketplaceUrl} onChange={event => setMarketplaceUrl(event.target.value)}
+                      placeholder="https://shopee.co.id/..."
+                      className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] text-[#1A1A1A] focus:border-[#2850BF] outline-none"
+                      aria-describedby="product-marketplace-url-hint" />
+                    <p id="product-marketplace-url-hint" className="mt-1 text-[12px] text-[#71717A]">Tempel tautan langsung ke produk di marketplace. Jika kosong, pembeli tetap bisa checkout di Ballqish.</p>
+                  </div>
                 </section>
                 <section id="product-pricing" className="product-form-section">
                   <h3>Harga dan stok</h3>
@@ -1310,16 +1319,6 @@ export default function Products() {
                     placeholder="Tulis detail produk untuk pelanggan."
                     className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#2850BF] outline-none transition-colors resize-y min-h-[80px]"
                   />
-                </div>
-
-                <div>
-                  <label htmlFor="product-marketplace-url" className="block text-[14px] font-semibold text-[#333333] mb-2">URL marketplace</label>
-                  <input id="product-marketplace-url" type="url" maxLength={2048}
-                    value={marketplaceUrl} onChange={event => setMarketplaceUrl(event.target.value)}
-                    placeholder="https://shopee.co.id/..."
-                    className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] text-[#1A1A1A] focus:border-[#2850BF] outline-none"
-                    aria-describedby="product-marketplace-url-hint" />
-                  <p id="product-marketplace-url-hint" className="mt-1 text-[12px] text-[#71717A]">Opsional. Gunakan tautan langsung ke produk di marketplace.</p>
                 </div>
 
                 </section>
