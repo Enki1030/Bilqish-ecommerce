@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { relatedArticles } from '../src/lib/relatedArticles.mjs';
 import { httpsRedirect, securityHeaders } from '../src/lib/server/security.mjs';
 import { contactChannel, marketplaceProductLink, whatsappUrl } from '../src/lib/store.mjs';
 
@@ -37,4 +38,17 @@ test('marketplace links keep their product destination and require HTTPS', () =>
   assert.equal(marketplaceProductLink('https://user@shopee.co.id/product'), null);
   assert.equal(marketplaceProductLink('javascript:alert(1)'), null);
   assert.equal(marketplaceProductLink(null), null);
+});
+
+test('related articles stay in the category and give every article an incoming link', () => {
+  const articles = Array.from({ length: 12 }, (_, index) => ({ slug: 'a' + index, category: index % 3 ? 'Tips' : 'Gaya' }));
+  const linked = new Set();
+  for (const { slug, category } of articles) {
+    const related = relatedArticles(articles, slug);
+    assert.equal(related.length, 3);
+    assert.ok(related.every(item => item.slug !== slug && item.category === category));
+    related.forEach(item => linked.add(item.slug));
+  }
+  assert.equal(linked.size, articles.length);
+  assert.deepEqual(relatedArticles([{ slug: 'satu', category: 'Tips' }], 'satu'), []);
 });

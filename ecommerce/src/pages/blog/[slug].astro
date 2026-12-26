@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import { isStaging, supabase, usesBallqishSchema } from '../../lib/supabase';
 import { store } from '../../lib/store.mjs';
 import { siteOrigin } from '../../lib/site';
+import { relatedArticles } from '../../lib/relatedArticles.mjs';
 import Footer from '../../components/Footer.astro';
 import { breadcrumbs, collections } from '../../lib/catalog';
 import { articleImageUrl, sanitizeArticleHtml, storefrontOrigin, storefrontPath } from '../../lib/sanitizeArticle';
@@ -41,13 +42,13 @@ if (article.featured_product_ids && article.featured_product_ids.length > 0) {
   featuredProducts = prods || [];
 }
 
-// Fetch 3 other related articles
-const { data: otherArticles } = await supabase
+const { data: publishedArticles } = await supabase
   .from('articles')
   .select('id, title, slug, cover_image, category, read_time_minutes')
   .eq('status', 'Published')
-  .neq('slug', slug)
-  .limit(3);
+  .order('published_at', { ascending: false })
+  .order('id');
+const otherArticles = relatedArticles(publishedArticles ?? [], slug);
 
 const configuredOrigin = isStaging ? process.env.BALLQISH_STAGING_STOREFRONT_ORIGIN : import.meta.env.PUBLIC_STOREFRONT_ORIGIN;
 const shareOrigin = storefrontOrigin(configuredOrigin || '', isStaging) ??

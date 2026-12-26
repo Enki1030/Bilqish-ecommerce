@@ -7,7 +7,7 @@ import { articleImageUrl, storefrontPath } from '../../lib/sanitizeArticle';
 // Fetch published articles
 const { data: rawArticles } = await supabase
   .from('articles')
-  .select('*')
+  .select('id, slug, title, excerpt, cover_image, category, author_name, read_time_minutes, published_at, created_at')
   .eq('status', 'Published')
   .order('published_at', { ascending: false });
 
@@ -17,7 +17,7 @@ const articles = (rawArticles || []).map(article => ({ ...article, cover_image: 
 const featuredArticles = articles.slice(0, 3);
 const restArticles = articles.slice(3);
 
-const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Behind the Scenes'];
+const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes'];
 ---
 
 <Layout title="Jurnal & Edukasi Sepatu Pantofel - Ballqish" description="Koleksi artikel, tips merawat sepatu pantofel kulit sintetis, panduan gaya, dan kisah di balik dedikasi pengrajin sepatu lokal Ballqish.">

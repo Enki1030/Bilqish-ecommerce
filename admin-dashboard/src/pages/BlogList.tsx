@@ -26,7 +26,7 @@ const statuses = [
   { value: 'Published', title: 'Terbit' },
   { value: 'Draft', title: 'Draf' },
 ] as const;
-const categories = ['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Behind the Scenes'];
+const categories = ['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes'];
 const sortLabels = { newest: 'Terbaru', oldest: 'Terlama', views: 'Paling banyak dibaca' };
 const defaultFilters = { category: 'all', sort: 'newest' as keyof typeof sortLabels };
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
