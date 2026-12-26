@@ -63,7 +63,6 @@ Admin dashboard mencakup:
 - Create, read, update, delete (CRUD) produk, stok, harga pokok penjualan (HPP), berat, status, search engine optimization (SEO), B2B, opsi insole dan outsole, serta upload gambar.
 - Pengelolaan pesanan dan status pengiriman.
 - Editor artikel dengan Tiptap.
-- Notifikasi stok menipis dan pesanan baru.
 - Layout admin yang menyesuaikan layar ponsel.
 
 ## Teknologi yang dipakai

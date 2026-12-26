@@ -338,6 +338,31 @@ try {
   assert.deepEqual(await query('select user_id,customer_name,customer_phone,customer_address,customer_email,total_amount::int from public.orders where id=$1',[last]),
     [{user_id:null,customer_name:'Akun dihapus',customer_phone:'-',customer_address:'-',customer_email:null,total_amount:85000}]);
   console.log('PASS account deletion waits for active orders and keeps anonymous bookkeeping');
+
+  const removeProduct = () => query('select public.delete_admin_product($1) as removed',[c]);
+  await role('authenticated',buyer);
+  await assert.rejects(removeProduct(),/Admin required/);
+  await role('authenticated',admin);
+  await assert.rejects(removeProduct(),/Admin required/);
+  await db.exec('reset role');
+  await query("update public.orders set fulfillment_status='completed',completed_at=now(),return_window_ends_at=now()+interval '1 day' where id=$1",[simulated]);
+  await query("update public.orders set fulfillment_status='canceled' where id=$1",[abandoned]);
+  await role('authenticated',admin);
+  await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:admin,aal:'aal2'})]);
+  await assert.rejects(removeProduct(),/open order/);
+  await db.exec('reset role');
+  await query("update public.orders set return_window_ends_at=now()-interval '1 day' where id=$1",[simulated]);
+  await query("update public.orders set payment_status='unpaid' where id=$1",[abandoned]);
+  await role('authenticated',admin);
+  await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:admin,aal:'aal2'})]);
+  assert.deepEqual(await removeProduct(),[{removed:true}]);
+  assert.deepEqual(await removeProduct(),[{removed:false}]);
+  assert.deepEqual(await query('select action from public.admin_audit_log where entity_id=$1 and action=$2',[c,'delete']),[{action:'delete'}]);
+  await db.exec('reset role');
+  assert.deepEqual(await query('select product_id,product_name,price::int from public.order_items where order_id=$1',[simulated]),
+    [{product_id:null,product_name:'Abandoned test',price:60000}]);
+  assert.deepEqual(await query('select count(*)::int as count from public.cart_items where product_id=$1',[c]),[{count:0}]);
+  console.log('PASS permanent product deletion requires admin MFA, protects open orders, and preserves completed order snapshots');
 } finally {
   await db.close();
 }

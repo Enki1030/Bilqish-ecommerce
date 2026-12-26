@@ -9,7 +9,6 @@ import Products from './pages/Products';
 import Login from './pages/Login';
 import Orders from './pages/Orders';
 import Marketplace from './pages/Marketplace';
-import Notifications from './pages/Notifications';
 import Security from './pages/Security';
 import MfaChallenge from './components/MfaChallenge';
 import { Loader2, ShieldAlert, LogOut, RefreshCw } from 'lucide-react';
@@ -161,7 +160,6 @@ function App() {
           <Route path="blog" element={<BlogList />} />
           <Route path="blog/new" element={<BlogEditor />} />
           <Route path="blog/edit/:id" element={<BlogEditor />} />
-          <Route path="notifications" element={<Notifications />} />
           <Route path="security" element={<Security />} />
         </Route>
       </Routes>

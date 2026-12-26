@@ -641,15 +641,28 @@ export default function Products() {
   }
 
 
+  const handleArchive = async (id: string, name: string) => {
+    if (!(await feedback.confirm(`Arsipkan ${name} dari katalog?`, 'Arsipkan produk?', 'Arsipkan'))) return;
+    const { error } = await supabase.rpc('save_admin_product', { target: id, fields: { status: 'archived' } });
+    if (error) void feedback.alert('Produk gagal diarsipkan.');
+    else await fetchProducts();
+  };
+
   const handleDelete = async (id: string, name: string) => {
     if (usesBallqishSchema) {
-      if (await feedback.confirm(`Arsipkan ${name} dari katalog?`, 'Arsipkan produk?', 'Arsipkan')) {
-        const { error } = await supabase.rpc('save_admin_product', { target:id, fields:{status:'archived'} });
-        if (error) void feedback.alert('Produk gagal diarsipkan.');
-        else {
-          await fetchProducts();
-          void feedback.alert(`${name} sudah disembunyikan dari katalog. Riwayatnya tetap tersedia di Produk & Stok.`, 'Produk diarsipkan');
-        }
+      if (!(await feedback.confirm(
+        `${name} akan dihapus permanen dari katalog dan keranjang. Rincian pesanan lama tetap tersimpan.`,
+        'Hapus produk permanen?', 'Hapus permanen',
+      ))) return;
+
+      const { data, error } = await supabase.rpc('delete_admin_product', { target: id });
+      if (error?.code === '55000') {
+        void feedback.alert('Produk masih terkait pesanan, pengembalian, atau pembayaran yang sedang berjalan. Selesaikan prosesnya terlebih dahulu.');
+      } else if (error) {
+        void feedback.alert('Produk gagal dihapus. Periksa koneksi dan akses admin.');
+      } else {
+        await fetchProducts();
+        void feedback.alert(data ? `${name} sudah dihapus permanen.` : 'Produk sudah tidak ada di katalog.', 'Hapus produk');
       }
       return;
     }
@@ -1053,7 +1066,7 @@ export default function Products() {
                         <button type="button" className="owner-control owner-icon-control catalog-mobile-more" aria-label={"Aksi " + product.name} onClick={() => setActionProduct(product)}><MoreHorizontal size={18} /></button>
                         <div className="catalog-wide-actions flex items-center justify-end gap-1.5">
                           <button onClick={() => handleOpenEdit(product)} className="w-9 h-9 flex items-center justify-center text-[#71717A] hover:text-[#2850BF] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer" title="Edit Produk"><Edit size={16} /></button>
-                          <button onClick={() => handleDelete(product.id, product.name)} disabled={usesBallqishSchema && product.status === 'archived'} className="w-9 h-9 flex items-center justify-center text-[#71717A] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer disabled:opacity-40" title={usesBallqishSchema ? 'Arsipkan produk' : 'Hapus produk'}><Trash2 size={16} /></button>
+                          <button type="button" onClick={() => setActionProduct(product)} className="w-9 h-9 flex items-center justify-center text-[#71717A] hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer" title="Opsi arsip dan hapus" aria-label={`Opsi arsip dan hapus ${product.name}`}><Trash2 size={16} /></button>
                         </div>
                       </td>
                     </tr>
@@ -1075,7 +1088,10 @@ export default function Products() {
       {actionProduct && <OwnerDialog title={actionProduct.name} onClose={() => setActionProduct(null)}>
         <div className="owner-dialog-menu">
           <button type="button" className="owner-control" onClick={() => { handleOpenEdit(actionProduct); setActionProduct(null); }}><Edit size={16} />Edit produk</button>
-          <button type="button" disabled={usesBallqishSchema && actionProduct.status === 'archived'} className="owner-control text-rose-700 disabled:opacity-40" onClick={() => { void handleDelete(actionProduct.id, actionProduct.name); setActionProduct(null); }}><Trash2 size={16} />{usesBallqishSchema ? 'Arsipkan produk' : 'Hapus produk'}</button>
+          {usesBallqishSchema && actionProduct.status !== 'archived' && (
+            <button type="button" className="owner-control" onClick={() => { setActionProduct(null); void handleArchive(actionProduct.id, actionProduct.name); }}>Arsipkan produk</button>
+          )}
+          <button type="button" className="owner-control text-rose-700" onClick={() => { setActionProduct(null); void handleDelete(actionProduct.id, actionProduct.name); }}><Trash2 size={16} />Hapus permanen</button>
         </div>
       </OwnerDialog>}
       {feedback.dialog}
