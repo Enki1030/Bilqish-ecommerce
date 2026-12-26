@@ -13,7 +13,9 @@ function clipAtWord(value: string, limit: number) {
 export function productSeo(product: { name: string; model: string; description: string; material: string }) {
   const name = plainText(product.name) || plainText(product.model) || "Sepatu Ballqish";
   const brand = /\bballqish\b/i.test(name) ? "" : " | Ballqish";
-  const title = clipAtWord(name, 60 - brand.length) + brand;
+  // A bare model code such as "G21" says nothing in search results.
+  const heading = /pantofel/i.test(name) ? name : "Sepatu Pantofel Pria " + name;
+  const title = clipAtWord(heading, 60 - brand.length) + brand;
   const description = plainText(product.description);
   const material = plainText(product.material);
   const fallback = material ? name + " dari Ballqish, berbahan " + material + "."

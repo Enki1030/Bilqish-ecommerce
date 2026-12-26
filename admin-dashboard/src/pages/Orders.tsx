@@ -395,6 +395,7 @@ export default function Orders() {
                     <span className="text-gray-500">{new Date(order.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
                     <span className="text-gray-400">•</span>
                     <span className="flex items-center gap-1 font-normal text-gray-700"><User size={13} /> {order.customer_name}</span>
+                    {order.is_simulation && <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Simulasi</span>}
                     <span className="text-gray-400">•</span>
                     <span className="flex items-center gap-1 font-normal text-gray-600"><Phone size={13} /> {order.customer_phone}</span>
                   </div>

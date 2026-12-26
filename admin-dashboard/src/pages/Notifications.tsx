@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../lib/supabase';
-import { Bell, AlertTriangle, ShoppingBag, Box, CheckCircle2, ChevronRight, Filter, ShieldAlert, RefreshCw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { supabase, usesBallqishSchema } from '../lib/supabase';
+import { orderStage } from '../lib/orderStatus';
+import { AlertTriangle, ShoppingBag, Box, CheckCircle2, ChevronRight, RefreshCw } from 'lucide-react';
 
 type NotificationCategory = 'all' | 'urgent' | 'new_orders' | 'inventory';
 
@@ -13,90 +15,96 @@ interface NotificationItem {
   isRead: boolean;
   link: string;
   actionText: string;
-  data?: any;
 }
 
 export default function Notifications() {
   const [activeTab, setActiveTab] = useState<NotificationCategory>('all');
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     fetchNotificationsData();
   }, []);
 
+  async function loadOrders(): Promise<any[]> {
+    if (!usesBallqishSchema) {
+      const { data, error } = await supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false });
+      if (error) throw error;
+      return data;
+    }
+    const orders: any[] = [];
+    for (;;) {
+      const { data, error } = await supabase.rpc('list_admin_orders', { page_offset: orders.length, page_limit: 100 });
+      if (error) throw error;
+      orders.push(...data);
+      if (data.length < 100) return orders;
+    }
+  }
+
+  async function loadProducts(): Promise<any[]> {
+    const { data, error } = usesBallqishSchema
+      ? await supabase.rpc('list_admin_products')
+      : await supabase.from('products').select('*').order('stock', { ascending: true });
+    if (error) throw error;
+    return data;
+  }
+
   async function fetchNotificationsData() {
     setLoading(true);
-    
-    // Fetch orders & products to generate live actionable notifications
-    const { data: orders } = await supabase
-      .from('orders')
-      .select('*, order_items(*)')
-      .order('created_at', { ascending: false });
-
-    const { data: products } = await supabase
-      .from('products')
-      .select('*')
-      .order('stock', { ascending: true });
+    setFailed(false);
+    let orders: any[], products: any[];
+    try {
+      [orders, products] = await Promise.all([loadOrders(), loadProducts()]);
+    } catch {
+      setNotifications([]);
+      setFailed(true);
+      setLoading(false);
+      return;
+    }
 
     const items: NotificationItem[] = [];
+    const formatTime = (value: string) => new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const incoming = orders.filter(order => !order.is_simulation && (orderStage(order)?.id === 'new' || order.fulfillment_status === 'pending_cod_review'));
+    const waitingLong = (order: any) => Date.now() - new Date(order.created_at).getTime() > 24 * 3600 * 1000;
 
-    // 1. Urgent Action Needed (> 24 hours unpaid or unprocessed)
-    const now = new Date();
-    const urgentOrders = (orders || []).filter(o => {
-      const created = new Date(o.created_at);
-      const hoursDiff = (now.getTime() - created.getTime()) / (1000 * 3600);
-      return hoursDiff > 24 && ['Pesanan Baru', 'Menunggu Pembayaran', 'Belum Diproses'].includes(o.status);
-    });
+    incoming.filter(waitingLong).forEach(order => items.push({
+      id: `urgent-${order.id}`,
+      type: 'urgent',
+      title: `Pesanan #${order.id.slice(0, 8)} belum diproses lebih dari 24 jam`,
+      description: `Pesanan atas nama ${order.customer_name || 'Pelanggan'} senilai Rp ${Number(order.total_amount ?? 0).toLocaleString('id-ID')} belum ditindaklanjuti.`,
+      time: formatTime(order.created_at),
+      isRead: false,
+      link: '/orders',
+      actionText: 'Tindak Lanjuti Pesanan',
+    }));
 
-    urgentOrders.forEach(ord => {
-      items.push({
-        id: `urgent-${ord.id}`,
-        type: 'urgent',
-        title: `Pesanan #${ord.id.slice(0, 8)} Belum Diproses (>24 Jam)`,
-        description: `Pesanan atas nama ${ord.customer_name || 'Pelanggan'} senilai Rp ${ord.total_amount?.toLocaleString('id-ID')} belum ditindaklanjuti lebih dari 24 jam.`,
-        time: new Date(ord.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-        isRead: false,
-        link: '/orders',
-        actionText: 'Tindak Lanjuti Pesanan',
-        data: ord
+    incoming.filter(order => !waitingLong(order)).forEach(order => items.push({
+      id: `new-${order.id}`,
+      type: 'new_order',
+      title: `Pesanan baru #${order.id.slice(0, 8)}`,
+      description: `${order.customer_name || 'Pelanggan'} membuat pesanan baru (${order.order_items?.length || 1} produk).`,
+      time: formatTime(order.created_at),
+      isRead: false,
+      link: '/orders',
+      actionText: 'Proses Pesanan',
+    }));
+
+    products.filter(product => product.status !== 'archived' && Number(product.stock ?? 0) <= (product.min_stock || 5))
+      .sort((a, b) => Number(a.stock ?? 0) - Number(b.stock ?? 0))
+      .forEach(product => {
+        const stock = Number(product.stock ?? 0);
+        items.push({
+          id: `stock-${product.id}`,
+          type: 'low_stock',
+          title: stock === 0 ? `Stok habis: ${product.name}` : `Stok menipis: ${product.name}`,
+          description: stock === 0 ? 'Tidak ada pasang tersisa. Tambahkan stok atau arsipkan produk ini.' : `Tersisa ${stock} pasang.`,
+          time: 'Stok saat ini',
+          isRead: false,
+          link: '/products',
+          actionText: 'Perbarui Stok',
+        });
       });
-    });
-
-    // 2. New Orders (Recent orders)
-    const newOrders = (orders || []).filter(o => ['Pesanan Baru', 'Sedang Diverifikasi', 'Belum Diproses'].includes(o.status)).slice(0, 5);
-    newOrders.forEach(ord => {
-      items.push({
-        id: `new-${ord.id}`,
-        type: 'new_order',
-        title: `Pesanan Baru Masuk #${ord.id.slice(0, 8)}`,
-        description: `${ord.customer_name || 'Pelanggan'} telah membuat pesanan baru (${ord.order_items?.length || 1} produk).`,
-        time: new Date(ord.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
-        isRead: false,
-        link: '/orders',
-        actionText: 'Proses Pesanan',
-        data: ord
-      });
-    });
-
-    // 3. Low Stock / Inventory Alerts
-    const lowStockProducts = (products || []).filter(p => (p.stock ?? 0) <= 5);
-    lowStockProducts.forEach(prod => {
-      const isOut = prod.stock === 0;
-      items.push({
-        id: `stock-${prod.id}`,
-        type: 'low_stock',
-        title: isOut ? `STOK HABIS: ${prod.name}` : `Stok Menipis: ${prod.name} (Sisa ${prod.stock} pcs)`,
-        description: isOut 
-          ? `Produk ${prod.name} telah habis (0 pasang tersisa). Segera tambahkan stok produk ini.`
-          : `Stok tersisa tinggal ${prod.stock} pasang. Segera lakukan update stok sebelum kehabisan.`,
-        time: 'Peringatan Sistem',
-        isRead: false,
-        link: '/products',
-        actionText: 'Update Stok Produk',
-        data: prod
-      });
-    });
 
     setNotifications(items);
     setLoading(false);
@@ -180,6 +188,12 @@ export default function Notifications() {
       <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-[#71717A] text-[14px]">Memuat notifikasi toko...</div>
+        ) : failed ? (
+          <div role="alert" className="p-12 text-center">
+            <AlertTriangle size={36} className="mx-auto mb-3 text-rose-600" />
+            <p className="text-[14px] font-semibold text-[#1A1A1A]">Notifikasi gagal dimuat</p>
+            <p className="text-[13px] text-[#71717A] mt-1">Periksa koneksi, lalu tekan Refresh.</p>
+          </div>
         ) : filteredNotifications.length === 0 ? (
           <div className="p-12 text-center text-[#71717A]">
             <CheckCircle2 size={40} className="mx-auto mb-3 text-[#16A34A]" />
@@ -225,19 +239,8 @@ export default function Notifications() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center gap-2 flex-shrink-0">
-                  {item.type === 'low_stock' && (
-                    <a
-                      href={`https://wa.me/6281234567890?text=${encodeURIComponent(`Halo Vendor Ballqish, saya ingin mendiskusikan pemesanan stok tambahan untuk produk: ${item.data?.name || 'Sepatu Ballqish'}.`)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[12px] font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-                    >
-                      <span>Hubungi Vendor</span>
-                    </a>
-                  )}
-
-                  <a 
-                    href={item.link}
+                  <Link
+                    to={item.link}
                     className={`px-4 py-2 rounded-lg text-[12px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
                       item.type === 'urgent' ? 'bg-rose-600 hover:bg-rose-700 text-white' :
                       item.type === 'new_order' ? 'bg-[#5c1616] hover:bg-[#400f0f] text-white' :
@@ -246,7 +249,7 @@ export default function Notifications() {
                   >
                     <span>{item.actionText}</span>
                     <ChevronRight size={14} />
-                  </a>
+                  </Link>
                 </div>
               </div>
             ))}
