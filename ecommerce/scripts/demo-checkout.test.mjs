@@ -27,6 +27,14 @@ test('a copied storefront homepage URL works with a trailing slash', () => {
     { ...env, BALLQISH_DEMO_HOSTED_ORIGIN: `${storefront.origin}/checkout` }).enabled, false);
 });
 
+test('custom domain and workers.dev must each be explicitly allowed', () => {
+  const worker = 'https://ballqish-ecommerce.example.workers.dev';
+  const configured = { ...env, BALLQISH_DEMO_HOSTED_ORIGIN: `${worker}, https://ballqish.com/` };
+  assert.ok(getDemoCheckout(new URL(worker), demoProjectOrigin, configured).enabled);
+  assert.ok(getDemoCheckout(new URL('https://ballqish.com/checkout'), demoProjectOrigin, configured).enabled);
+  assert.equal(getDemoCheckout(new URL('https://www.ballqish.com'), demoProjectOrigin, configured).enabled, false);
+});
+
 test('opt-in hosted signups admit newly verified customers without an allowlist', () => {
   const signupEnv = { ...env, BALLQISH_DEMO_BUYERS: '', BALLQISH_DEMO_ALLOW_SIGNUPS: '1' };
   const access = getDemoCheckout(storefront, demoProjectOrigin, signupEnv);

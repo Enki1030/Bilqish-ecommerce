@@ -14,6 +14,19 @@ export const store = {
 
 export const b2bMinimum = 10;
 
+export function marketplaceProductLink(value) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const shopee = ['shopee.co.id', 'shp.ee'].some(domain =>
+      url.hostname === domain || url.hostname.endsWith(`.${domain}`));
+    return { url: url.href, label: shopee ? 'Beli di Shopee' : 'Beli di marketplace' };
+  } catch {
+    return null;
+  }
+}
+
 export function whatsappUrl(message, number = store.whatsapp) {
   return /^628\d{8,11}$/.test(number) ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }

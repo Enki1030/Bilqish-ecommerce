@@ -10,7 +10,7 @@ Kode dapat di-deploy lebih dulu, tetapi beberapa fitur baru aktif setelah langka
 |---|---|---|
 | Jalankan `supabase/migrations/20261226000100_admin_safety_and_data_limits.sql`, di staging lebih dulu | Supabase SQL Editor | Riwayat perubahan, hapus akun, batas data, dan penanda pesanan simulasi belum berfungsi |
 | Jalankan `supabase/production/enable_order_maintenance_cron.sql` | Supabase SQL Editor | Opsional untuk menjalankan pelepasan reservasi kedaluwarsa secara terjadwal |
-| Isi variabel checkout Sandbox | Cloudflare Workers | Toko tetap tampil sebagai katalog, pembelian lewat Shopee |
+| Isi variabel checkout Sandbox | Cloudflare Workers | Pembayaran Sandbox belum tersedia di domain tersebut |
 | Atur SMTP | Supabase Auth | Email lupa kata sandi dan konfirmasi akun tidak sampai ke pelanggan |
 | Aktifkan **Always Use HTTPS** | Cloudflare | File statis masih bisa dibuka lewat HTTP |
 | Pasang verifikasi dua langkah | Admin, menu **Keamanan** | Akun admin hanya dilindungi kata sandi |
@@ -30,10 +30,10 @@ Pembayaran selama program pengabdian masyarakat hanya memakai Midtrans Sandbox. 
 
 | Kondisi | Tampilan |
 |---|---|
-| Checkout belum dikonfigurasi | Mode katalog: keranjang disembunyikan, tombol utama menuju Shopee |
-| Checkout memakai Midtrans Sandbox | Keranjang dan checkout aktif dengan keterangan simulasi, tombol Shopee tetap ada |
+| Checkout belum dikonfigurasi | Keranjang dan buku alamat tetap tersedia. Pembayaran Sandbox menunggu konfigurasi. |
+| Checkout memakai Midtrans Sandbox | Checkout QRIS simulasi aktif. Produk yang memiliki tautan marketplace menampilkan tombol tambahan. |
 
-- Penentunya ada di `ecommerce/src/lib/server/store-mode.ts`.
+- Penentunya ada di `ecommerce/src/lib/server/demo-checkout.mjs`.
 - Kontak, media sosial, alamat Shopee, dan minimal grosir ada di `ecommerce/src/lib/store.mjs`.
 - Nomor WhatsApp sengaja kosong. Tombolnya muncul setelah nomor diisi. Sementara itu kontak diarahkan ke Instagram.
 - Nama dan nomor penerima di checkout mengikuti alamat yang dipilih, sama dengan data yang disimpan di pesanan.

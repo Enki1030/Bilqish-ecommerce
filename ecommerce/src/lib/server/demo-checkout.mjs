@@ -5,11 +5,12 @@ export function getDemoCheckout(url, backendOrigin, env) {
   const buyers = new Set((env.BALLQISH_DEMO_BUYERS ?? '').split(',')
     .map(value => value.trim().toLowerCase()).filter(Boolean));
   const allowSignups = env.BALLQISH_DEMO_ALLOW_SIGNUPS === '1';
-  const hostedOrigin = env.BALLQISH_DEMO_HOSTED_ORIGIN?.trim().replace(/\/$/, '');
+  const hostedOrigins = new Set((env.BALLQISH_DEMO_HOSTED_ORIGIN ?? '').split(',')
+    .map(value => value.trim().replace(/\/$/, '')).filter(Boolean));
   const checks = {
     ballqishProject: backendOrigin === demoProjectOrigin,
     demoEnabled: env.BALLQISH_DEMO_CHECKOUT === '1',
-    hostedOriginMatches: url.protocol === 'https:' && url.origin === hostedOrigin,
+    hostedOriginMatches: url.protocol === 'https:' && hostedOrigins.has(url.origin),
     buyerAccessConfigured: allowSignups || buyers.size > 0,
     signatureSecretConfigured: Boolean(env.MIDTRANS_SANDBOX_SIGNATURE_SECRET_KEY?.trim()),
   };

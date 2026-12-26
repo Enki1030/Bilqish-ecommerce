@@ -34,7 +34,7 @@ Ballqish-staging mendukung uji checkout QRIS melalui Midtrans Sandbox. Checkout 
 
 ### Mode katalog
 
-Selama checkout belum dikonfigurasi, toko tampil sebagai katalog: keranjang disembunyikan dan tombol beli menuju Shopee. Keranjang serta checkout kembali tampil otomatis setelah checkout diaktifkan. Selama memakai Midtrans Sandbox, halaman produk, keranjang, dan checkout menampilkan keterangan simulasi, dan tombol **Beli di Shopee** tetap menjadi jalur pembelian sungguhan.
+Pembeli bisa memakai keranjang dan buku alamat dari storefront. Checkout QRIS memakai Midtrans Sandbox pada host yang diizinkan. Admin dapat memasukkan satu URL marketplace opsional untuk setiap produk. Tombol marketplace hanya muncul pada produk yang sudah memiliki tautan.
 
 Kontak, media sosial, dan alamat Shopee diatur di `ecommerce/src/lib/store.mjs`. Isi `whatsapp` dengan format `628xxxxxxxxxx` setelah nomornya aktif. Selama kosong, tombol WhatsApp disembunyikan dan kontak diarahkan ke Instagram.
 
@@ -261,7 +261,7 @@ Untuk checkout demo dengan katalog Ballqish-project, isi `PUBLIC_MIDTRANS_SANDBO
 | Variabel | Nilai |
 | --- | --- |
 | `BALLQISH_DEMO_CHECKOUT` | `1` |
-| `BALLQISH_DEMO_HOSTED_ORIGIN` | Satu origin HTTPS demo, misalnya `https://ballqish.com`, tanpa `/` di akhir |
+| `BALLQISH_DEMO_HOSTED_ORIGIN` | Origin HTTPS demo. Pisahkan dengan koma jika domain publik dan `workers.dev` sama-sama dipakai. |
 | `BALLQISH_DEMO_ALLOW_SIGNUPS` | `1` agar semua akun pelanggan dengan email terverifikasi bisa checkout di origin demo |
 | `BALLQISH_DEMO_BUYERS` | Isi daftar email terverifikasi yang dipisahkan koma untuk akses terbatas saat `BALLQISH_DEMO_ALLOW_SIGNUPS` tidak aktif |
 | `SHIPPING_ORIGIN_ID`, `SHIPPING_PACKAGING_WEIGHT_GRAMS` | ID asal RajaOngkir dan berat kemasan dalam gram |

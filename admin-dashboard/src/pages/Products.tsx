@@ -33,6 +33,7 @@ interface Product {
   status?: string;
   color?: string;
   material?: string;
+  marketplace_url?: string | null;
   seo_title?: string;
   seo_description?: string;
   created_at?: string;
@@ -108,6 +109,7 @@ const newProductDraft = () => ({
   minStock: '5',
   color: 'Hitam',
   material: 'Kulit Sintetis Premium',
+  marketplaceUrl: '',
   seoTitle: '',
   seoDescription: '',
   selectedSizes: ['39', '40', '41', '42', '43'],
@@ -164,6 +166,7 @@ export default function Products() {
   const [minStock, setMinStock] = useState('5');
   const [color, setColor] = useState('Hitam');
   const [material, setMaterial] = useState('Kulit Sintetis Premium');
+  const [marketplaceUrl, setMarketplaceUrl] = useState('');
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDescription, setSeoDescription] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -317,8 +320,8 @@ export default function Products() {
   }, []);
 
   const draft = useMemo<ProductDraft>(() => ({
-    category, modelNumber, displayName, description, isCustomNameEdited, price, initialStock, createStockMode, initialSizeStock, fillAllStock, sharedInitialStock, costPrice, weightGrams, productStatus, minStock, color, material, seoTitle, seoDescription, selectedSizes, b2bEnabled, selectedInsoleIds, selectedOutsoleIds, newInsoleName, newInsoleFile, newOutsoleName, newOutsoleFile, imageFile, gallery: gallery.flatMap(photo => photo.file ? [photo.file] : []),
-  }), [category, modelNumber, displayName, description, isCustomNameEdited, price, initialStock, createStockMode, initialSizeStock, fillAllStock, sharedInitialStock, costPrice, weightGrams, productStatus, minStock, color, material, seoTitle, seoDescription, selectedSizes, b2bEnabled, selectedInsoleIds, selectedOutsoleIds, newInsoleName, newInsoleFile, newOutsoleName, newOutsoleFile, imageFile, gallery]);
+    category, modelNumber, displayName, description, isCustomNameEdited, price, initialStock, createStockMode, initialSizeStock, fillAllStock, sharedInitialStock, costPrice, weightGrams, productStatus, minStock, color, material, marketplaceUrl, seoTitle, seoDescription, selectedSizes, b2bEnabled, selectedInsoleIds, selectedOutsoleIds, newInsoleName, newInsoleFile, newOutsoleName, newOutsoleFile, imageFile, gallery: gallery.flatMap(photo => photo.file ? [photo.file] : []),
+  }), [category, modelNumber, displayName, description, isCustomNameEdited, price, initialStock, createStockMode, initialSizeStock, fillAllStock, sharedInitialStock, costPrice, weightGrams, productStatus, minStock, color, material, marketplaceUrl, seoTitle, seoDescription, selectedSizes, b2bEnabled, selectedInsoleIds, selectedOutsoleIds, newInsoleName, newInsoleFile, newOutsoleName, newOutsoleFile, imageFile, gallery]);
   const draftChanged = JSON.stringify(draft) !== JSON.stringify(newProductDraft());
 
   useEffect(() => {
@@ -358,6 +361,7 @@ export default function Products() {
     setMinStock(draft.minStock);
     setColor(draft.color);
     setMaterial(draft.material);
+    setMarketplaceUrl(draft.marketplaceUrl ?? '');
     setSeoTitle(draft.seoTitle);
     setSeoDescription(draft.seoDescription);
     setSelectedSizes(draft.selectedSizes);
@@ -418,6 +422,7 @@ export default function Products() {
     setMinStock((product.min_stock || 5).toString());
     setColor(product.color || 'Hitam');
     setMaterial(product.material || 'Kulit Sintetis Premium');
+    setMarketplaceUrl(product.marketplace_url ?? '');
     setSeoTitle(product.seo_title || '');
     setSeoDescription(product.seo_description || '');
     setSelectedSizes(product.sizes && product.sizes.length > 0 ? product.sizes : [...availableSizes]);
@@ -731,6 +736,18 @@ export default function Products() {
       return;
     }
 
+    let marketplaceLink: string | null = null;
+    if (marketplaceUrl.trim()) {
+      try {
+        const url = new URL(marketplaceUrl.trim());
+        if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 2048) throw new Error();
+        marketplaceLink = url.href;
+      } catch {
+        void feedback.alert('Masukkan tautan produk marketplace yang diawali https:// (maksimal 2.048 karakter).');
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     
     const { prefix } = shoeCategories[category];
@@ -846,6 +863,7 @@ export default function Products() {
       is_b2b: b2bEnabled,
       insole_option_ids: b2bEnabled ? insoleIds : [],
       outsole_option_ids: outsoleIds,
+      ...(!usesBallqishSchema && (marketplaceLink || editingProduct?.marketplace_url) ? { marketplace_url: marketplaceLink } : {}),
     };
 
     let error = null;
@@ -860,10 +878,17 @@ export default function Products() {
       }
       const sizeBalances = creatingPerSize
         ? Object.fromEntries(selectedSizes.map(size => [size, Number(sizeStock(size))])) : null;
-      const res = await supabase.rpc('save_admin_product', {
-        target:editingProduct?.id ?? null,fields:payload,size_balances:sizeBalances,
-      });
+      const args = { target: editingProduct?.id ?? null, fields: payload, size_balances: sizeBalances };
+      const needsMarketplaceSave = marketplaceLink !== null || Boolean(editingProduct?.marketplace_url);
+      const res = needsMarketplaceSave
+        ? await supabase.rpc('save_admin_product_with_marketplace', { ...args, marketplace_link: marketplaceLink })
+        : await supabase.rpc('save_admin_product', args);
       error = res.error;
+      if (needsMarketplaceSave && error?.code === 'PGRST202') {
+        void feedback.alert('Tautan marketplace belum dapat disimpan. Migrasi tautan produk perlu diterapkan di Supabase.');
+        setIsSubmitting(false);
+        return;
+      }
     } else if (editingProduct) {
       const res = await supabase.from('products').update(payload).eq('id', editingProduct.id);
       error = res.error;
@@ -1285,6 +1310,16 @@ export default function Products() {
                     placeholder="Tulis detail produk untuk pelanggan."
                     className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] font-medium text-[#1A1A1A] focus:border-[#2850BF] outline-none transition-colors resize-y min-h-[80px]"
                   />
+                </div>
+
+                <div>
+                  <label htmlFor="product-marketplace-url" className="block text-[14px] font-semibold text-[#333333] mb-2">URL marketplace</label>
+                  <input id="product-marketplace-url" type="url" maxLength={2048}
+                    value={marketplaceUrl} onChange={event => setMarketplaceUrl(event.target.value)}
+                    placeholder="https://shopee.co.id/..."
+                    className="w-full border border-[#E2E8F0] rounded-lg px-4 py-2.5 text-[14px] text-[#1A1A1A] focus:border-[#2850BF] outline-none"
+                    aria-describedby="product-marketplace-url-hint" />
+                  <p id="product-marketplace-url-hint" className="mt-1 text-[12px] text-[#71717A]">Opsional. Gunakan tautan langsung ke produk di marketplace.</p>
                 </div>
 
                 </section>

@@ -138,6 +138,23 @@ try {
   const fixture=(await save(null,fields,{'39':2,'40':3}))[0].id;
   assert.deepEqual(await query('select size,physical::int from public.get_admin_stock($1)', [fixture]),
     [{size:'39',physical:2},{size:'40',physical:3}]);
+  const saveMarketplace = (id, changedFields, balances, url) => query(
+    'select public.save_admin_product_with_marketplace($1,$2,$3,$4) as id',
+    [id, JSON.stringify(changedFields), balances && JSON.stringify(balances), url]);
+  const link = 'https://shopee.co.id/product/123/456';
+  const linked = (await saveMarketplace(null, fields, {'39':2,'40':3}, link))[0].id;
+  await save(linked, {name:'Renamed linked shoe'});
+  await assert.rejects(saveMarketplace(linked, {name:'Invalid change'}, null, 'javascript:alert(1)'), /check constraint/);
+  await role('anon');
+  assert.deepEqual(await query('select name,marketplace_url from public.products where id=$1',[linked]),
+    [{name:'Renamed linked shoe',marketplace_url:link}]);
+  await assert.rejects(saveMarketplace(linked, {}, null, null), /permission denied/);
+  await role('authenticated',buyer);
+  await assert.rejects(saveMarketplace(linked, {}, null, null), /Admin required/);
+  await role('authenticated',admin);
+  await saveMarketplace(linked, {}, null, null);
+  assert.deepEqual(await query('select marketplace_url from public.products where id=$1',[linked]),[{marketplace_url:null}]);
+  console.log('PASS marketplace URL create, public read, edit, clear and rollback with existing stock RPC');
   await assert.rejects(save(fixture,{stock:200}),/Use the stock adjustment controls/);
   await save(fixture,{name:'Updated staging shoe',status:'archived'});
   await role('anon');

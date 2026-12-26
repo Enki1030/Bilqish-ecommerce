@@ -84,7 +84,7 @@ function TwoStep() {
 
 function ChangeLog() {
   const [entries, setEntries] = useState<LogEntry[]>([]);
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [state, setState] = useState<'loading' | 'ready' | 'pending-migration' | 'failed'>('loading');
   const [more, setMore] = useState(false);
 
   const load = useCallback(async (before?: number) => {
@@ -93,7 +93,10 @@ function ChangeLog() {
       .order('id', { ascending: false }).limit(pageSize);
     if (before) query = query.lt('id', before);
     const { data, error } = await query;
-    if (error) { setState('failed'); return; }
+    if (error) {
+      setState(error.code === 'PGRST205' ? 'pending-migration' : 'failed');
+      return;
+    }
     setEntries(current => before ? [...current, ...data as LogEntry[]] : data as LogEntry[]);
     setMore(data.length === pageSize);
     setState('ready');
@@ -104,7 +107,8 @@ function ChangeLog() {
     <section className="ledger-panel" aria-labelledby="change-log-title">
       <h2 id="change-log-title" className="ledger-heading">Riwayat perubahan</h2>
       <p className="owner-subtitle">Siapa mengubah produk, stok, pesanan, artikel, dan akses admin.</p>
-      {state === 'failed' && <p role="alert" className="mt-4 text-sm text-rose-700">Riwayat belum bisa dimuat. Periksa koneksi dan pastikan migrasi database terbaru sudah dijalankan.</p>}
+      {state === 'pending-migration' && <p role="status" className="mt-4 text-sm text-[#71717A]">Pencatatan riwayat menunggu aktivasi migrasi Keamanan di Supabase.</p>}
+      {state === 'failed' && <p role="alert" className="mt-4 text-sm text-rose-700">Riwayat belum bisa dimuat. Periksa koneksi dan akses akun admin.</p>}
       {state === 'ready' && !entries.length && <p className="mt-4 text-sm">Belum ada perubahan yang tercatat.</p>}
       <ol className="mt-4 divide-y divide-gray-200">
         {entries.map(entry => <li key={entry.id} className="py-3 text-sm">

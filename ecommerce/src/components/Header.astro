@@ -1,13 +1,11 @@
 ---
 import StoreDrawers from './StoreDrawers.astro';
-import { isCheckoutOpen } from '../lib/server/store-mode';
 import { whatsappUrl } from '../lib/store.mjs';
 
 interface Props {
   transparent?: boolean;
 }
 const { transparent = false } = Astro.props;
-const checkoutOpen = isCheckoutOpen(Astro.url);
 const path = Astro.url.pathname;
 const searchTerm = path === '/' ? Astro.url.searchParams.get('q') ?? '' : '';
 const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sepatu pantofel atau kerja sama grosir');
@@ -73,10 +71,10 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
       </button>
 
       {/* Cart — hanya saat checkout dibuka */}
-      {checkoutOpen && <button id="cart-button" title="Keranjang Belanja" class="relative p-1.5 text-ink hover:text-oxblood transition-colors">
+      <button id="cart-button" title="Keranjang Belanja" class="relative p-1.5 text-ink hover:text-oxblood transition-colors">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
         <span id="cart-count" class="absolute top-0 right-0 min-w-[15px] h-[15px] px-[3px] inline-flex items-center justify-center text-[9px] font-medium text-ivory bg-oxblood rounded-full">0</span>
-      </button>}
+      </button>
 
       {/* Mobile Auth */}
       <div class="xl:hidden">
@@ -101,9 +99,9 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
           Masuk
         </a>
         <div id="user-menu" class="hidden items-center gap-4">
-          {checkoutOpen && <button id="desktop-address-btn" title="Buku Alamat Saya" class="p-1.5 text-ink hover:text-oxblood transition-colors cursor-pointer">
+          <button id="desktop-address-btn" title="Buku Alamat Saya" class="p-1.5 text-ink hover:text-oxblood transition-colors cursor-pointer">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-          </button>}
+          </button>
           <div class="h-8 w-8 bg-bone border border-line rounded-full overflow-hidden flex-shrink-0 cursor-pointer">
             <span id="user-avatar" class="w-full h-full object-cover flex items-center justify-center bg-ink text-xs text-ivory" aria-hidden="true">U</span>
           </div>
@@ -176,10 +174,10 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
         <svg class="w-5 h-5 text-ink/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
         Sepatu Favorit
       </button>
-      {checkoutOpen && <button id="mobile-drawer-address-btn" class="w-full text-left flex items-center gap-3 text-sm font-medium text-ink/70 hover:text-oxblood py-2.5 transition-colors cursor-pointer">
+      <button id="mobile-drawer-address-btn" class="w-full text-left flex items-center gap-3 text-sm font-medium text-ink/70 hover:text-oxblood py-2.5 transition-colors cursor-pointer">
         <svg class="w-5 h-5 text-ink/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.4" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
         Buku Alamat Saya
-      </button>}
+      </button>
     </div>
   </div>
 </div>

@@ -4,12 +4,11 @@ import Header from '../../components/Header.astro';
 import Footer from '../../components/Footer.astro';
 import { catalogFields, usesBallqishSchema, supabase } from '../../lib/supabase';
 import { products as defaultProducts } from '../../data/products';
-import { isCheckoutOpen, isPaymentSimulated } from '../../lib/server/store-mode';
 import { siteOrigin } from '../../lib/site';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import { breadcrumbs, collectionOf, collections, loadCatalog, productHeading } from '../../lib/catalog';
-import { b2bMinimum, contactChannel, store } from '../../lib/store.mjs';
+import { b2bMinimum, marketplaceProductLink } from '../../lib/store.mjs';
 
 if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
@@ -141,9 +140,8 @@ const insoleOptions = configuredInsoleOptions.length > 0 ? configuredInsoleOptio
 
 const allImages = [product.image_url, ...galleryList].filter(Boolean);
 const cleanDescription = (product.description || '').replace(/<!--(GALLERY|STOCK):[\s\S]*?-->/g, '').trim();
-const checkoutOpen = isCheckoutOpen(Astro.url);
-const simulated = isPaymentSimulated(Astro.url);
-const wholesale = contactChannel(`Halo Ballqish, saya ingin pesan grosir ${product.name} (minimal ${b2bMinimum} pasang)`);
+const marketplaceResult = await supabase.from('products').select('marketplace_url').eq('id', product.id).maybeSingle();
+const marketplace = marketplaceProductLink(marketplaceResult.data?.marketplace_url);
 const material = product.material?.trim() || 'Kulit sintetis PU';
 const materialText = material[0].toLowerCase() + material.slice(1);
 // Judul lama hanya berisi kode model, mis. "G21 | Ballqish", jadi dilengkapi di sini.
@@ -265,7 +263,6 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </p>
           </div>
 
-          {checkoutOpen && <>
           {/* LEVEL 7 — Beli satuan / B2B */}
           <div class="mt-10">
             <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50 mb-4">Jenis Pembelian</h2>
@@ -325,6 +322,24 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             )}
           </div>
 
+          <section class="mt-8 border-t border-line pt-6" aria-labelledby="spec-title">
+            <h2 id="spec-title" class="display-font text-3xl font-normal text-ink">Detail sepatu</h2>
+            <dl class="mt-6 grid gap-x-6 text-[14px] xl:grid-cols-2">
+              {[
+                ['Model', collection.name],
+                ['Kode', product.model || product.name],
+                ['Bahan atas', material],
+                ['Warna', product.color],
+                ['Ukuran', sizes.length ? `EU ${sizes.join(', ')}` : null],
+                ['Berat', product.weight_grams ? `${product.weight_grams.toLocaleString('id-ID')} gram` : null],
+                ['Pembelian', productIsB2b ? `Satuan atau grosir mulai ${b2bMinimum} pasang` : 'Satuan'],
+              ].filter(([, value]) => value).map(([label, value]) => (
+                <div class="flex justify-between gap-6 border-b border-line py-3"><dt class="text-ink/75">{label}</dt><dd class="text-right font-medium text-ink">{value}</dd></div>
+              ))}
+            </dl>
+            <p class="mt-6 max-w-[68ch] text-[16px] leading-relaxed text-ink/75">Ukur panjang kaki lebih dulu dengan <a href="/#size-chart" class="underline underline-offset-4 hover:text-oxblood">panduan ukuran</a>. Tips merawat dan memilih pantofel tersedia di <a href="/blog" class="underline underline-offset-4 hover:text-oxblood">blog Ballqish</a>.</p>
+          </section>
+
           {/* LEVEL 10 — Jumlah / stok */}
           <div class="mt-10">
             <div class="flex items-center justify-between mb-4">
@@ -347,29 +362,13 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </div>
             <p id="b2b-size-note" class="hidden mt-3 text-[12px] text-ink/55 border-l-2 border-oxblood pl-3">Ukuran ini akan dibuat seragam untuk seluruh jumlah B2B.</p>
           </div>
-          </>}
-
-          {/* LEVEL 11 — Tombol aksi. Selama pembayaran masih simulasi, pembelian sungguhan tetap lewat Shopee. */}
-          {simulated && (
-            <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="mt-10 block bg-ink border border-ink text-ivory font-medium text-center text-[12px] uppercase tracking-[0.15em] px-4 py-4 hover:bg-oxblood hover:border-oxblood transition-colors">
-              Beli di Shopee
-            </a>
-          )}
-          <div class:list={['flex items-stretch gap-3', simulated ? 'mt-3' : 'mt-10']}>
-            {checkoutOpen ? <>
-            <button id="add-to-cart-btn" class={simulated
-              ? 'flex-1 min-w-0 bg-transparent border border-ink text-ink font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-ink hover:text-ivory transition-colors cursor-pointer'
-              : 'flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-oxblood hover:border-oxblood transition-colors cursor-pointer'}>
-              Masukkan ke Tas
+          <div class="mt-10 flex items-stretch gap-3">
+            <button id="add-to-cart-btn" class="flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-oxblood hover:border-oxblood transition-colors cursor-pointer">
+              Masukkan ke Keranjang
             </button>
             <button id="buy-now-btn" class="flex-1 min-w-0 bg-transparent border border-ink text-ink font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-ink hover:text-ivory transition-colors cursor-pointer">
-              {simulated ? 'Coba Checkout' : 'Beli Sekarang'}
+              Beli Sekarang
             </button>
-            </> : (
-              <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-center text-[12px] uppercase tracking-[0.15em] px-4 py-4 hover:bg-oxblood hover:border-oxblood transition-colors">
-                Beli di Shopee
-              </a>
-            )}
 
             {/* Wishlist */}
             <button
@@ -385,55 +384,20 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </button>
           </div>
 
-          {simulated && (
-            <div class="mt-6 border border-line bg-bone/40 p-4 text-[14px] leading-relaxed text-ink/75">
-              <p><strong class="text-ink">Checkout di situs ini masih simulasi.</strong> Anda bisa mencoba alur belanja sampai pembayaran QRIS. Tidak ada uang yang ditarik dan barang tidak dikirim.</p>
-            </div>
+          {marketplace && (
+            <a href={marketplace.url} target="_blank" rel="noopener noreferrer"
+              class="mt-3 block w-full border border-ink px-4 py-4 text-center text-[12px] font-medium uppercase tracking-[0.15em] text-ink transition-colors hover:bg-ink hover:text-ivory">
+              {marketplace.label}
+            </a>
           )}
 
-          {(!checkoutOpen || simulated) && (
-            <div class="mt-6 p-4 bg-bone/40 border border-line text-[14px] leading-relaxed text-ink/75">
-              <p>Pembelian eceran dilayani di toko Shopee Ballqish. Harga di Shopee dapat berbeda karena promo. Cari kode <strong>{product.model || product.name}</strong> dan pilih ukuran di sana.</p>
-              <p class="mt-2">Grosir mulai {b2bMinimum} pasang: <a href={wholesale.url} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">hubungi kami via {wholesale.label}</a>.</p>
-            </div>
-          )}
 
-          {checkoutOpen && <>
-          {/* Info tambahan (dikendalikan JS, tidak disruptif) */}
-          <div class="mt-6 p-4 bg-bone/40 border border-line">
-            <div class="flex items-center justify-between gap-3">
-              <span class="text-[10px] uppercase tracking-[0.25em] text-ink/50">Estimasi Waktu Tiba</span>
-              <span id="lead-time-mode-badge" class="text-[10px] font-medium uppercase tracking-[0.15em] text-ink bg-bone px-2 py-0.5">Stok Siap</span>
-            </div>
-            <p class="mt-2 text-[15px] font-medium text-ink" id="estimated-arrival-date">Estimasi mengikuti layanan pengiriman</p>
-            <p class="mt-1 text-[11px] text-ink/50 leading-relaxed" id="estimated-arrival-details">
-              Estimasi layanan J&T tersedia setelah tujuan dipilih.
-            </p>
-          </div>
-          </>}
 
         </div>
       </div>
     </div>
 
     <div class="max-w-[1400px] mx-auto px-6 md:px-10 pb-12">
-      <section class="border-t border-line pt-10" aria-labelledby="spec-title">
-        <h2 id="spec-title" class="display-font text-3xl font-normal text-ink">Detail sepatu</h2>
-        <dl class="mt-6 grid max-w-3xl gap-x-12 text-[16px] sm:grid-cols-2">
-          {[
-            ['Model', collection.name],
-            ['Kode', product.model || product.name],
-            ['Bahan atas', material],
-            ['Warna', product.color],
-            ['Ukuran', sizes.length ? `EU ${sizes.join(', ')}` : null],
-            ['Berat', product.weight_grams ? `${product.weight_grams.toLocaleString('id-ID')} gram` : null],
-            ['Pembelian', productIsB2b ? `Satuan atau grosir mulai ${b2bMinimum} pasang` : 'Satuan'],
-          ].filter(([, value]) => value).map(([label, value]) => (
-            <div class="flex justify-between gap-6 border-b border-line py-3"><dt class="text-ink/75">{label}</dt><dd class="text-right font-medium text-ink">{value}</dd></div>
-          ))}
-        </dl>
-        <p class="mt-6 max-w-[68ch] text-[16px] leading-relaxed text-ink/75">Ukur panjang kaki lebih dulu dengan <a href="/#size-chart" class="underline underline-offset-4 hover:text-oxblood">panduan ukuran</a>. Tips merawat dan memilih pantofel tersedia di <a href="/blog" class="underline underline-offset-4 hover:text-oxblood">blog Ballqish</a>.</p>
-      </section>
       {related.length > 0 && (
         <section class="mt-16" aria-labelledby="related-title">
           <h2 id="related-title" class="display-font text-3xl font-normal text-ink">Sepatu pantofel lainnya</h2>
@@ -445,12 +409,11 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
     {/* ---------- Mobile Sticky Buy Bar ---------- */}
     <div class="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-ivory px-4 py-3 border-t border-line flex items-center justify-between gap-3">
       <div>
-        <span class="text-[10px] text-ink/50 block uppercase tracking-wider">Harga</span>
+        <span class="text-[10px] text-ink/50 block uppercase tracking-wider">Total Harga</span>
         <span class="text-[15px] font-semibold text-ink leading-none">Rp {product.price.toLocaleString('id-ID')}</span>
       </div>
 
       <div class="flex items-center gap-2 flex-1 max-w-[260px]">
-        {checkoutOpen ? <>
         <button
           id="mobile-add-cart-btn"
           type="button"
@@ -458,23 +421,13 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
         >
           + Tas
         </button>
-        {!simulated && <button
+        <button
           id="mobile-buy-now-btn"
           type="button"
           class="flex-1 py-3 px-2 bg-ink text-ivory text-[11px] uppercase tracking-[0.15em] hover:bg-oxblood active:scale-95 transition-all text-center cursor-pointer"
         >
           Beli
-        </button>}
-        {simulated && (
-          <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-2 bg-ink text-ivory text-[11px] uppercase tracking-[0.1em] hover:bg-oxblood transition-colors text-center whitespace-nowrap">
-            Beli di Shopee
-          </a>
-        )}
-        </> : (
-          <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="flex-1 py-3 px-2 bg-ink text-ivory text-[12px] uppercase tracking-[0.12em] hover:bg-oxblood transition-colors text-center">
-            Beli di Shopee
-          </a>
-        )}
+        </button>
       </div>
     </div>
   </main>

@@ -4,10 +4,6 @@ import AddressModal from '../components/AddressModal.astro';
 import { demoProjectOrigin, getDemoCheckout } from '../lib/server/demo-checkout.mjs';
 import { readCheckoutRuntimeEnv } from '../lib/server/checkout-runtime-env.mjs';
 import { whatsappNumberPattern } from '../lib/whatsapp.mjs';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
-import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
-const wholesale = contactChannel('Halo Ballqish, saya ingin pesan sepatu');
 const staging = import.meta.env.MODE === 'staging';
 const backendOrigin = import.meta.env.PUBLIC_SUPABASE_URL?.replace(/\/$/, '');
 const productionProject = backendOrigin === demoProjectOrigin;
@@ -29,22 +25,16 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
 }
 ---
 
-<Layout title="Checkout - Ballqish" noindex>
+<Layout title="Checkout - Ballqish Shoes" noindex>
   {productionProject && !(demoCheckout && sandboxPayment) ? (
-    <Header />
-    <main data-theme="editorial" class="flex-1 bg-ivory px-6 py-24 text-center text-ink">
-      <h1 class="display-font text-4xl md:text-5xl font-normal leading-tight">Belanja lewat Shopee</h1>
-      <p class="mx-auto mt-5 max-w-lg text-[16px] leading-relaxed text-ink/75">Pembayaran di situs ini belum dibuka. Sepatu Ballqish bisa dibeli satuan di toko Shopee kami. Untuk grosir mulai {b2bMinimum} pasang, hubungi kami langsung.</p>
+    <section data-theme="editorial" class="mx-auto max-w-2xl px-6 py-16">
+      <h1 class="display-font text-4xl text-ink">Checkout demo belum aktif</h1>
+      <p class="mt-4 text-ink/70">Pembayaran demo Ballqish menggunakan QRIS Midtrans Sandbox.</p>
       {onLoopback && (
-        <p class="mt-3 text-ink/70">Untuk demo checkout lokal, jalankan <code>npm run checkout:demo</code> dari folder <code>ecommerce</code>.</p>
+        <p class="mt-3 text-ink/70">Port ini memakai Ballqish-project. Untuk demo dengan katalog ini, jalankan <code>npm run checkout:demo</code> dari folder <code>ecommerce</code>.</p>
       )}
-      <div class="mt-9 flex flex-wrap justify-center gap-4">
-        <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="bg-ink px-7 py-4 text-[13px] text-ivory hover:bg-oxblood transition-colors">Buka Shopee</a>
-        <a href={wholesale.url} target="_blank" rel="noopener noreferrer" class="border border-ink px-7 py-4 text-[13px] text-ink hover:bg-ink hover:text-ivory transition-colors">Grosir via {wholesale.label}</a>
-      </div>
-      <a href="/#collection" class="mt-8 inline-block text-[15px] underline underline-offset-4">Kembali ke koleksi</a>
-    </main>
-    <Footer />
+      <a href="/" class="mt-6 inline-block underline">Kembali belanja</a>
+    </section>
   ) : <>
   {sandboxPayment && (
     <script is:inline src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key={sandboxClientKey} defer></script>
@@ -60,27 +50,12 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
         <div>
           <span class="block text-[10px] uppercase tracking-[0.4em] text-brass mb-3">Langkah Terakhir</span>
           <h1 class="display-font text-4xl md:text-5xl font-normal text-ink leading-none">Checkout Pesanan</h1>
+          {demoCheckout && <p class="mt-2 text-sm text-ink/70">Demo QRIS. Pesanan dan stok tercatat di Ballqish, pembayaran disimulasikan, ongkir memakai tarif J&T.</p>}
         </div>
         <a href="/" class="text-[11px] uppercase tracking-[0.25em] text-ink/50 hover:text-oxblood transition-colors pb-1">
           &larr; Kembali Belanja
         </a>
       </div>
-
-      {sandboxPayment && (
-        <div role="note" class="mb-10 border border-oxblood/40 bg-white p-5 text-[15px] leading-relaxed text-ink/80">
-          <p class="font-semibold text-ink">Ini simulasi pembayaran</p>
-          <p class="mt-1">Tidak ada uang yang ditarik dan barang tidak dikirim. Jangan pindai kode QR dengan aplikasi bank atau e-wallet asli. Untuk membeli sungguhan, kunjungi <a href={store.shopee} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-oxblood">Shopee Ballqish</a>.</p>
-          <details class="mt-3">
-            <summary class="cursor-pointer underline underline-offset-4">Cara menyelesaikan simulasi</summary>
-            <ol class="mt-3 list-decimal space-y-1 pl-5">
-              <li>Pilih alamat dan layanan J&amp;T, lalu tekan tombol bayar.</li>
-              <li>Saat kode QR muncul, klik kanan gambarnya dan salin alamat gambar.</li>
-              <li>Buka <a href="https://simulator.sandbox.midtrans.com/v2/qris/index" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4">simulator QRIS Midtrans</a>, tempel alamat itu, lalu konfirmasi pembayarannya.</li>
-              <li>Kembali ke halaman ini. Status pesanan diperbarui otomatis.</li>
-            </ol>
-          </details>
-        </div>
-      )}
 
       <div class="flex flex-col lg:flex-row gap-12 lg:gap-16">
 
@@ -91,7 +66,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
             <h2 class="font-semibold text-ink">Ongkir J&T Express</h2>
             <div id="local-jnt-results" class="grid gap-2"></div>
             <button id="local-jnt-rates" type="button" class="hidden border border-line bg-white px-4 py-2">Hitung ulang ongkir</button>
-            <button id="local-jnt-edit" type="button" class="hidden border border-line bg-white px-4 py-2">Ubah alamat dan kontak</button>
+            <button id="local-jnt-edit" type="button" class="hidden border border-line bg-white px-4 py-2">Lengkapi alamat</button>
             <div id="local-jnt-services" class="grid gap-2"></div>
             <p id="local-jnt-feedback" role="status"></p>
           </section>}
@@ -99,7 +74,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           <section>
             <header class="border-b border-line pb-4 mb-6">
               <h2 class="text-[11px] uppercase tracking-[0.3em] text-ink font-semibold">Informasi Pengiriman</h2>
-              <p class="text-[13px] text-ink/70 mt-2">{localShipping ? 'Nama dan nomor telepon mengikuti alamat yang dipilih.' : 'Lengkapi kontak penerima dan pilih alamat tujuan'}</p>
+              <p class="text-[13px] text-ink/50 mt-2">Lengkapi kontak penerima dan pilih alamat tujuan</p>
             </header>
 
             {/* Kontak Penerima */}
@@ -109,7 +84,6 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                 <input
                   type="text"
                   id="cust-name"
-                  readonly={localShipping}
                   class="w-full border border-line bg-white px-4 py-3.5 text-[14px] text-ink placeholder:text-ink/25 focus:outline-none focus:border-ink transition-colors"
                   placeholder="Contoh: Budi Santoso"
                 />
@@ -119,7 +93,6 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                 <input
                   type="tel"
                   id="cust-phone"
-                  readonly={localShipping}
                   inputmode="numeric"
                   autocomplete="tel-national"
                   pattern={whatsappNumberPattern}
@@ -281,7 +254,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
             </div>
 
             <button id="btn-pay-now" class="w-full bg-ink text-ivory text-[11px] uppercase tracking-[0.3em] px-4 py-4.5 hover:bg-oxblood transition-colors flex justify-center items-center cursor-pointer">
-              {sandboxPayment ? 'Bayar dengan QRIS (Simulasi)' : localShipping ? 'Buat reservasi uji' : 'Bayar Sekarang'}
+              {sandboxPayment ? 'Bayar dengan QRIS Sandbox' : localShipping ? 'Buat reservasi uji' : 'Bayar Sekarang'}
             </button>
             {!localShipping && <p class="text-[10px] uppercase tracking-[0.2em] text-ink/35 text-center mt-5 flex items-center justify-center gap-2">
               <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
@@ -500,10 +473,10 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
         ].filter(Boolean).join(' - ');
 
         // Update inputs
-        if (custNameInput && recipient && (useLocalShipping || !custNameInput.value || custNameInput.value === session.user.user_metadata?.full_name)) {
+        if (custNameInput && recipient && (!custNameInput.value || custNameInput.value === session.user.user_metadata?.full_name)) {
           custNameInput.value = recipient;
         }
-        if (custPhoneInput && phone && (useLocalShipping || !custPhoneInput.value || (addressChanged && !isWhatsAppNumber(custPhoneInput.value)))) {
+        if (custPhoneInput && phone && (!custPhoneInput.value || (addressChanged && !isWhatsAppNumber(custPhoneInput.value)))) {
           custPhoneInput.value = phone;
           custPhoneInput.setCustomValidity('');
         }
@@ -665,7 +638,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           body:JSON.stringify(body),signal});
         if (!response.ok) {
           const result=await response.json().catch(()=>null);
-          if (result?.error==='checkout_demo_access_denied') throw Error('Konfirmasi email akun Anda terlebih dahulu, atau masuk dengan Google, untuk mencoba checkout.');
+          if (result?.error==='checkout_demo_access_denied') throw Error('Masuk dengan akun Ballqish yang sudah terverifikasi untuk checkout demo.');
           if (result?.error==='shipping_quota') throw Error('Kuota cek ongkir hari ini habis. Coba kembali besok.');
           if (result?.error==='shipping_postal_required' || result?.error==='shipping_postal_not_found') {
             throw Object.assign(Error(result.error === 'shipping_postal_required'
@@ -681,7 +654,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           if (['shipping_network', 'shipping_timeout', 'shipping_provider_error'].includes(result?.error)) {
             throw Error('Koneksi ke layanan tarif J&T sedang bermasalah. Coba hitung ulang ongkir.');
           }
-          if (action.includes('sandbox')) throw Error('Pembayaran simulasi belum bisa dibuka. Hitung ulang ongkir, lalu coba lagi.');
+          if (action.includes('sandbox')) throw Error('Midtrans Sandbox belum dapat memverifikasi pembayaran. Coba kembali.');
           throw Error('Ongkir atau pesanan belum dapat diproses. Periksa alamat dan ketersediaan stok.');
         }
         return response.json();
@@ -706,7 +679,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
         choices?.replaceChildren();
         services?.replaceChildren();
         retry?.classList.add('hidden');
-        edit?.classList.toggle('hidden', !addressId);
+        edit?.classList.add('hidden');
         renderSummary();
         if (!addressId) {
           reportLocal('Pilih alamat pengiriman untuk menghitung ongkir.');
@@ -770,7 +743,8 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
           if (!current()) return;
           reportLocal((error as Error).message);
           const code=(error as {code?:string}).code;
-          if (code!=='shipping_postal_required' && code!=='shipping_postal_not_found') retry?.classList.remove('hidden');
+          if (code==='shipping_postal_required' || code==='shipping_postal_not_found') edit?.classList.remove('hidden');
+          else retry?.classList.remove('hidden');
         }
       }
       if (useLocalShipping) {
@@ -805,10 +779,10 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
             localRequestId ??= crypto.randomUUID();
             const result=await shippingApi('hold',{addressId:addressSnapshot,items:localItems(),
               requestId:localRequestId,service:localRate.service,quote:localRate.quote});
-            reportLocal('Pesanan simulasi dibuat. Referensi: '+result.orderId.slice(0,8));
+            reportLocal('Reservasi uji tersimpan. Belum ada pembayaran. Referensi: '+result.orderId);
             if (useSandboxPayment) {
               const snap=(window as Window & {snap?:{pay:(token:string,callbacks:Record<string,()=>void>)=>void}}).snap;
-              if (!snap) { reportLocal('Jendela pembayaran belum siap. Coba kembali.'); return; }
+              if (!snap) { reportLocal('Jendela Midtrans Sandbox belum siap. Coba kembali.'); return; }
               const key='ballqish-staging-snap:'+result.orderId;
               const attemptId=sessionStorage.getItem(key) ?? crypto.randomUUID();
               sessionStorage.setItem(key,attemptId);
@@ -821,7 +795,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                 deadline = Date.now() + 35_000;
                 const feedback = event === 'close' ? 'Jendela pembayaran ditutup. Status pesanan sedang diperiksa.' :
                   event === 'error' ? 'Pembayaran belum berhasil. Status pesanan sedang diperiksa.' :
-                    'Menunggu konfirmasi pembayaran simulasi.';
+                    'Menunggu verifikasi Midtrans Sandbox.';
                 reportLocal(feedback);
                 if (event === 'close' || event === 'error') toast?.(feedback, event === 'error' ? 'error' : 'info');
               };
@@ -839,7 +813,7 @@ if (!onLoopback && Astro.url.searchParams.get('diagnose') === '1') {
                   if (data?.payment_status==='paid' || data?.fulfillment_status==='canceled') {
                     finished = true;
                     const paid=data.payment_status==='paid';
-                    const message=paid ? 'Simulasi pembayaran berhasil. Pesanan tercatat.' : 'Pesanan simulasi dibatalkan karena tidak dibayar.';
+                    const message=paid ? 'Pembayaran Sandbox berhasil. Pesanan tercatat.' : 'Pesanan Sandbox dibatalkan. Tidak ada pembayaran.';
                     reportLocal(message);
                     if (paid) {
                       checkoutCompleted=true;

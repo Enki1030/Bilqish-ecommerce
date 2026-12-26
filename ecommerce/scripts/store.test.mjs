@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { httpsRedirect, securityHeaders } from '../src/lib/server/security.mjs';
-import { contactChannel, whatsappUrl } from '../src/lib/store.mjs';
+import { contactChannel, marketplaceProductLink, whatsappUrl } from '../src/lib/store.mjs';
 
 const site = 'https://ballqish.com';
 
@@ -27,4 +27,14 @@ test('contact falls back to Instagram until a valid WhatsApp number is configure
   assert.equal(whatsappUrl('Halo', '081234567890'), null);
   assert.equal(contactChannel('Halo', '').label, 'Instagram');
   assert.equal(contactChannel('Halo & apa', '6281200000000').url, 'https://wa.me/6281200000000?text=Halo%20%26%20apa');
+});
+
+test('marketplace links keep their product destination and require HTTPS', () => {
+  const url = 'https://shopee.co.id/product/123/456';
+  assert.deepEqual(marketplaceProductLink(url), { url, label: 'Beli di Shopee' });
+  assert.equal(marketplaceProductLink('https://www.tokopedia.com/toko/sepatu').label, 'Beli di marketplace');
+  assert.equal(marketplaceProductLink('https://shopee.co.id.example.com/product').label, 'Beli di marketplace');
+  assert.equal(marketplaceProductLink('https://user@shopee.co.id/product'), null);
+  assert.equal(marketplaceProductLink('javascript:alert(1)'), null);
+  assert.equal(marketplaceProductLink(null), null);
 });
