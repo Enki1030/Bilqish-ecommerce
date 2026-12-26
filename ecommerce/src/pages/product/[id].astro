@@ -169,28 +169,28 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 ---
 
 <Layout title={seoTitle} description={seoDescription} image={product.image_url} type="product" jsonLd={jsonLd}>
-  <Header />
+  <Header productLayout />
 
-  <main data-theme="editorial" theme-ui class="flex-1 bg-ivory pb-28 md:pb-16">
-    <div class="max-w-[1400px] mx-auto px-6 md:px-10 py-8 md:py-12">
+  <main data-theme="editorial" class="product-page flex-1 bg-ivory pb-8">
+    <div class="product-shell">
 
       <Breadcrumbs trail={[{ name: collection.name, path: `/koleksi/${collectionSlug}` }, { name: product.name }]} />
 
-      <div class="grid lg:grid-cols-12 gap-10 lg:gap-16">
+      <div class="product-layout">
 
         {/* ================= KOLOM KIRI — GALERI (7 dari 12) ================= */}
-        <div class="lg:col-span-6">
+        <div class="product-gallery">
 
           {/* Gambar utama 1:1 + badge */}
-          <div class="relative aspect-square bg-bone overflow-hidden">
+          <div class="relative aspect-square bg-white overflow-hidden">
             <img id="mainProductImage" src={product.image_url} alt={productHeading(product)} fetchpriority="high" class="w-full h-full object-cover" />
-            <span class="absolute bottom-4 left-4 bg-ivory/90 backdrop-blur-sm px-3 py-1.5 text-[10px] uppercase tracking-[0.25em] text-ink">
+            <span class="absolute bottom-3 left-3 bg-ivory px-2 py-1.5 text-[9px] uppercase tracking-[0.16em] text-ink lg:bottom-4 lg:left-4 lg:px-3 lg:text-[10px]">
               Tampilan Utama
             </span>
           </div>
 
           {/* Galeri thumbnail 3 kolom */}
-          <div id="thumbnail-gallery" class="grid grid-cols-3 gap-3 mt-3">
+          <div id="thumbnail-gallery" class="product-thumbnails">
             {allImages.map((imgSrc, idx) => (
               <button
                 type="button"
@@ -207,51 +207,40 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
           </div>
         </div>
 
-        {/* ================= KOLOM KANAN — INFORMASI (5 dari 12) ================= */}
-        <div class="lg:col-span-6 flex flex-col min-w-0">
+        <div class="product-information">
+          <div class="product-intro">
+            <h1 class="product-title">{productHeading(product)}</h1>
+            <p class="product-price">Rp {product.price.toLocaleString('id-ID')}</p>
+            {cleanDescription && <p class="product-description">{cleanDescription}</p>}
+          </div>
 
-          {/* LEVEL 1 — Kategori & Kode referensi */}
-          <p class="text-[12px] uppercase tracking-[0.25em] text-ink/45">
-            {product.category} — Ref. {product.model}
-          </p>
-
-          {/* LEVEL 2 — Nama produk */}
-          <h1 class="mt-4 text-[34px] md:text-[44px] font-bold leading-[1.1] text-ink">
-            {productHeading(product)}
-          </h1>
-
-          {/* LEVEL 3 — Material / sub judul */}
-          <p class="mt-3 text-[15px] text-ink/60">
-            {material}
-          </p>
-
-          {/* LEVEL 4 — Harga */}
-          <p class="mt-6 text-[22px] font-semibold text-ink">
-            Rp {product.price.toLocaleString('id-ID')}
-          </p>
-
-          {/* LEVEL 5 — Deskripsi singkat */}
-          <p class="mt-6 text-[14px] leading-[1.7] text-ink/65 line-clamp-4">
-            {cleanDescription || `Sepatu ${product.name} dari Ballqish dirancang dengan tingkat ketelitian tinggi. Bagian atasnya memakai ${materialText} yang ringan dan mudah dirawat.`}
-          </p>
+          <section class="product-specs" aria-labelledby="spec-title">
+            <h2 id="spec-title" class="product-specs-title">Detail sepatu</h2>
+            <dl class="product-specs-grid">
+              <div><dt>Bahan atas</dt><dd>{material}</dd></div>
+              {Boolean(product.weight_grams) && (
+                <div><dt>Berat</dt><dd>{product.weight_grams.toLocaleString('id-ID')} gram</dd></div>
+              )}
+            </dl>
+          </section>
 
           {/* LEVEL 6 — Pilihan ukuran */}
-          <div class="mt-10">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Ukuran (EU)</h2>
-              <a href="/#size-chart" class="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.15em] text-ink/50 hover:text-oxblood transition-colors">
+          <div class="product-option">
+            <div class="product-option-heading flex items-center justify-between gap-2">
+              <h2 class="product-option-label">Ukuran (EU)</h2>
+              <a href="/#size-chart" class="inline-flex items-center gap-1 text-right text-[10px] font-semibold uppercase tracking-[0.09em] text-ink hover:text-oxblood transition-colors sm:text-[11px]">
                 Panduan ukuran
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 15l6-6 4 4 8-8M21 5h-5M21 5v5"></path></svg>
               </a>
             </div>
 
-            <div id="size-selector" class="grid grid-cols-4 sm:grid-cols-5 gap-3">
+            <div id="size-selector" class="product-sizes">
               {sizes.map(size => (
                 <button
                   type="button"
                   data-size={size}
                   disabled={usesBallqishSchema && availabilityBySize[size] === 0}
-                  class="size-btn py-3 border border-gray-200 text-sm font-medium text-gray-700 hover:border-ink transition-all duration-200 focus:outline-none cursor-pointer"
+                  class="size-btn min-h-11 border border-gray-200 text-sm font-medium text-gray-700 hover:border-ink transition-colors focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {size}
                 </button>
@@ -264,8 +253,8 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
           </div>
 
           {/* LEVEL 7 — Beli satuan / B2B */}
-          <div class="mt-10">
-            <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50 mb-4">Jenis Pembelian</h2>
+          <div class="product-option">
+            <h2 class="product-option-label product-option-heading">Jenis Pembelian</h2>
             <div class={productIsB2b ? 'grid grid-cols-2 gap-3' : 'grid grid-cols-1 gap-3'} role="group" aria-label="Jenis pembelian">
               <button type="button" id="mode-satuan" class="purchase-mode cursor-pointer border border-gray-900 bg-gray-900 text-white px-4 py-3.5 text-[11px] uppercase tracking-[0.2em] transition-colors" data-mode="satuan" aria-pressed="true">
                 Beli Satuan
@@ -279,14 +268,14 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
           </div>
 
           {/* LEVEL 8 — Pilih outsole */}
-          <div class="mt-10">
-            <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50 mb-4">Pilih Outsole</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="product-option">
+            <h2 class="product-option-label product-option-heading">Pilih Outsole</h2>
+            <div class="product-soles-grid">
               {outsoleOptions.map((option, index) => (
                 <label key={option.id} class="cursor-pointer">
                   <input type="radio" name="outsole" value={option.name} data-option-id={option.id} class="peer sr-only" checked={index === 0} />
-                  <span class="flex items-center gap-3 border p-2 transition-colors duration-300 border-line hover:border-ink/50 peer-checked:border-ink">
-                    <span class="w-14 h-14 bg-bone overflow-hidden shrink-0">
+                  <span class="product-sole flex items-center border p-2 transition-colors border-line hover:border-ink/50 peer-checked:border-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ink">
+                    <span class="product-sole-photo bg-white overflow-hidden shrink-0">
                       <img src={option.image_url} alt={option.name} class="w-full h-full object-cover opacity-85" />
                     </span>
                     <span class="min-w-0">
@@ -301,13 +290,13 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             {/* Insole hanya muncul saat mode B2B dan produk ini mendukung B2B. */}
             {productIsB2b && (
               <div id="insole-selection" class="hidden mt-8">
-                <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50 mb-4">Pilih Insole</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <h2 class="product-option-label product-option-heading">Pilih Insole</h2>
+                <div class="product-soles-grid">
                   {insoleOptions.map((option, index) => (
                     <label key={option.id} class="cursor-pointer">
                       <input type="radio" name="insole" value={option.name} data-option-id={option.id} class="peer sr-only" checked={index === 0} />
-                      <span class="flex items-center gap-3 border p-2 transition-colors duration-300 border-line hover:border-ink/50 peer-checked:border-ink">
-                        <span class="w-14 h-14 bg-bone overflow-hidden shrink-0">
+                      <span class="product-sole flex items-center border p-2 transition-colors border-line hover:border-ink/50 peer-checked:border-ink peer-focus-visible:outline-2 peer-focus-visible:outline-ink">
+                        <span class="product-sole-photo bg-white overflow-hidden shrink-0">
                           <img src={option.image_url} alt={option.name} class="w-full h-full object-cover opacity-85" />
                         </span>
                         <span class="min-w-0">
@@ -322,36 +311,18 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             )}
           </div>
 
-          <section class="mt-8 border-t border-line pt-6" aria-labelledby="spec-title">
-            <h2 id="spec-title" class="display-font text-3xl font-normal text-ink">Detail sepatu</h2>
-            <dl class="mt-6 grid gap-x-6 text-[14px] xl:grid-cols-2">
-              {[
-                ['Model', collection.name],
-                ['Kode', product.model || product.name],
-                ['Bahan atas', material],
-                ['Warna', product.color],
-                ['Ukuran', sizes.length ? `EU ${sizes.join(', ')}` : null],
-                ['Berat', product.weight_grams ? `${product.weight_grams.toLocaleString('id-ID')} gram` : null],
-                ['Pembelian', productIsB2b ? `Satuan atau grosir mulai ${b2bMinimum} pasang` : 'Satuan'],
-              ].filter(([, value]) => value).map(([label, value]) => (
-                <div class="flex justify-between gap-6 border-b border-line py-3"><dt class="text-ink/75">{label}</dt><dd class="text-right font-medium text-ink">{value}</dd></div>
-              ))}
-            </dl>
-            <p class="mt-6 max-w-[68ch] text-[16px] leading-relaxed text-ink/75">Ukur panjang kaki lebih dulu dengan <a href="/#size-chart" class="underline underline-offset-4 hover:text-oxblood">panduan ukuran</a>. Tips merawat dan memilih pantofel tersedia di <a href="/blog" class="underline underline-offset-4 hover:text-oxblood">blog Ballqish</a>.</p>
-          </section>
-
           {/* LEVEL 10 — Jumlah / stok */}
-          <div class="mt-10">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="text-[11px] uppercase tracking-[0.25em] text-ink/50">Jumlah</h2>
+          <div class="product-option">
+            <div class="product-option-heading">
+              <h2 class="product-option-label">Jumlah</h2>
             </div>
             <div class="flex items-center gap-3">
               <div class="flex items-center border border-line bg-transparent">
-                <button type="button" id="qty-minus" class="px-5 py-3.5 text-ink/60 hover:bg-bone hover:text-ink transition-colors focus:outline-none cursor-pointer" aria-label="Kurangi jumlah">
+                <button type="button" id="qty-minus" class="size-quantity-button text-ink/60 hover:bg-bone hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-ink cursor-pointer" aria-label="Kurangi jumlah">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"></path></svg>
                 </button>
-                <input type="number" id="qty-input" value="1" aria-label="Jumlah pasang" min="1" max={effectiveStock} class="w-14 text-center text-[15px] font-medium text-ink focus:outline-none bg-transparent appearance-none border-none p-0" readonly />
-                <button type="button" id="qty-plus" class="px-5 py-3.5 text-ink/60 hover:bg-bone hover:text-ink transition-colors focus:outline-none cursor-pointer" aria-label="Tambah jumlah">
+                <input type="number" id="qty-input" value="1" aria-label="Jumlah pasang" min="1" max={effectiveStock} class="product-quantity-input text-center text-[15px] font-medium text-ink focus:outline-none bg-transparent appearance-none border-none p-0" readonly />
+                <button type="button" id="qty-plus" class="size-quantity-button text-ink/60 hover:bg-bone hover:text-ink transition-colors focus-visible:outline-2 focus-visible:outline-ink cursor-pointer" aria-label="Tambah jumlah">
                   <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path></svg>
                 </button>
               </div>
@@ -362,37 +333,34 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
             </div>
             <p id="b2b-size-note" class="hidden mt-3 text-[12px] text-ink/55 border-l-2 border-oxblood pl-3">Ukuran ini akan dibuat seragam untuk seluruh jumlah B2B.</p>
           </div>
-          <div class="mt-10 flex items-stretch gap-3">
-            <button id="add-to-cart-btn" class="flex-1 min-w-0 bg-ink border border-ink text-ivory font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-oxblood hover:border-oxblood transition-colors cursor-pointer">
-              Masukkan ke Keranjang
-            </button>
-            <button id="buy-now-btn" class="flex-1 min-w-0 bg-transparent border border-ink text-ink font-medium text-[10px] sm:text-[12px] uppercase tracking-[0.15em] sm:tracking-[0.25em] px-3 sm:px-8 py-4 hover:bg-ink hover:text-ivory transition-colors cursor-pointer">
+          <div class="product-actions">
+            <button id="buy-now-btn" type="button" class="product-action product-action-primary">
               Beli Sekarang
             </button>
-
-            {/* Wishlist */}
+            {marketplace && (
+              <a href={marketplace.url} target="_blank" rel="noopener noreferrer" class="product-action product-action-marketplace">
+                {marketplace.label}
+              </a>
+            )}
+            <button id="add-to-cart-btn" type="button" class="product-action product-action-icon" aria-label="Masukkan ke keranjang" title="Masukkan ke keranjang">
+              <svg class="size-5" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2 4h3l3 12h11l2-8H6" />
+                <circle cx="9" cy="20" r="1.4" />
+                <circle cx="18" cy="20" r="1.4" />
+              </svg>
+            </button>
             <button
               type="button"
               data-product-id={product.id}
               data-product-name={product.name}
               data-product-price={product.price}
               data-product-image={product.image_url}
-              class="favorite-btn w-14 shrink-0 border border-ink/25 bg-ivory flex items-center justify-center text-ink/50 transition-colors duration-300 hover:border-ink cursor-pointer"
+              class="favorite-btn product-action product-action-icon"
               aria-label="Simpan ke wishlist"
             >
-              <svg class="w-5 h-5 fill-current transition-colors heart-icon" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
+              <svg class="size-5 transition-colors heart-icon" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
             </button>
           </div>
-
-          {marketplace && (
-            <a href={marketplace.url} target="_blank" rel="noopener noreferrer"
-              class="mt-3 block w-full border border-ink px-4 py-4 text-center text-[12px] font-medium uppercase tracking-[0.15em] text-ink transition-colors hover:bg-ink hover:text-ivory">
-              {marketplace.label}
-            </a>
-          )}
-
-
-
         </div>
       </div>
     </div>
@@ -406,37 +374,198 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
       )}
     </div>
 
-    {/* ---------- Mobile Sticky Buy Bar ---------- */}
-    <div class="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-ivory px-4 py-3 border-t border-line flex items-center justify-between gap-3">
-      <div>
-        <span class="text-[10px] text-ink/50 block uppercase tracking-wider">Total Harga</span>
-        <span class="text-[15px] font-semibold text-ink leading-none">Rp {product.price.toLocaleString('id-ID')}</span>
-      </div>
-
-      <div class="flex items-center gap-2 flex-1 max-w-[260px]">
-        <button
-          id="mobile-add-cart-btn"
-          type="button"
-          class="flex-1 py-3 px-2 border border-ink text-ink text-[11px] uppercase tracking-[0.15em] hover:bg-bone active:scale-95 transition-all text-center cursor-pointer"
-        >
-          + Tas
-        </button>
-        <button
-          id="mobile-buy-now-btn"
-          type="button"
-          class="flex-1 py-3 px-2 bg-ink text-ivory text-[11px] uppercase tracking-[0.15em] hover:bg-oxblood active:scale-95 transition-all text-center cursor-pointer"
-        >
-          Beli
-        </button>
-      </div>
-    </div>
   </main>
 
   <Footer />
 
   <style>
-    .hide-scrollbar::-webkit-scrollbar { display: none; }
-    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .product-shell {
+      width: calc(100% - 32px);
+      max-width: 1328px;
+      margin-inline: auto;
+      padding-top: 10px;
+    }
+
+    .product-shell > :global(nav) {
+      margin-bottom: 12px;
+      padding-block: 4px;
+      font-size: 12px;
+    }
+
+    .product-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+      gap: 24px;
+    }
+
+    .product-gallery,
+    .product-information { min-width: 0; }
+
+    .product-thumbnails {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(0, 86px));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .product-page[data-theme] .product-title,
+    .product-page[data-theme] .product-specs-title {
+      font-family: Georgia, serif !important;
+    }
+
+    .product-title {
+      color: var(--color-ink);
+      font-size: 29px;
+      font-weight: 700;
+      line-height: 1.14;
+      overflow-wrap: anywhere;
+    }
+
+    .product-price {
+      margin-top: 8px;
+      font-size: 25px;
+      font-weight: 600;
+      line-height: 32px;
+    }
+
+    .product-description {
+      margin-top: 12px;
+      color: #635a52;
+      font-size: 14px;
+      line-height: 21px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+
+    .product-specs { margin-top: 26px; }
+
+    .product-specs-title {
+      font-size: 25px;
+      font-weight: 400;
+      line-height: 34px;
+    }
+
+    .product-specs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 9px;
+    }
+
+    .product-specs-grid > div {
+      border-block: 1px solid var(--color-line);
+      padding-block: 8px;
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .product-specs-grid dt { color: #635a52; }
+    .product-specs-grid dd {
+      margin-top: 3px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+
+    .product-option { margin-top: 26px; }
+    .product-option-heading { margin-bottom: 8px; }
+    .product-option-label {
+      color: #635a52;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.13em;
+      line-height: 20px;
+      text-transform: uppercase;
+    }
+
+    .product-sizes,
+    .product-soles-grid { display: grid; gap: 8px; }
+    .product-sizes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .product-soles-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+
+    .product-sole {
+      min-height: 64px;
+      gap: 8px;
+      overflow-wrap: anywhere;
+    }
+
+    .product-sole-photo { width: 43px; height: 43px; }
+    .size-quantity-button { width: 44px; height: 44px; }
+    .product-quantity-input { width: 47px; }
+
+    .product-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 19px;
+    }
+
+    .product-action {
+      display: flex;
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 48px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--color-ink);
+      padding: 4px;
+      color: var(--color-ink);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.3;
+      letter-spacing: 0.04em;
+      text-align: center;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: color 150ms, background-color 150ms, border-color 150ms;
+    }
+
+    .product-action-primary { background: var(--color-ink); color: var(--color-ivory); }
+    .product-action-primary:hover { background: var(--color-oxblood); border-color: var(--color-oxblood); }
+    .product-action-marketplace:hover { background: var(--color-ink); color: var(--color-ivory); }
+    .product-action-icon { flex: 0 0 44px; border-color: var(--color-line); color: #635a52; }
+    .product-action-icon:hover { border-color: var(--color-ink); color: var(--color-ink); }
+    .product-action:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+
+    @media (min-width: 768px) {
+      .product-shell { width: calc(100% - 48px); padding-top: 12px; }
+      .product-layout { grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); }
+      .product-thumbnails { grid-template-columns: repeat(auto-fill, minmax(0, 96px)); }
+      .product-title { font-size: 33px; line-height: 1.1; }
+      .product-action-icon { flex-basis: 48px; }
+    }
+
+    @media (min-width: 1200px) {
+      .product-shell > :global(nav) { margin-bottom: 16px; font-size: 13px; }
+      .product-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px; }
+      .product-thumbnails { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .product-gallery { padding-bottom: 24px; border-bottom: 1px solid var(--color-line); }
+      .product-title { font-size: clamp(32px, 2.57vw, 38px); line-height: 1.16; }
+      .product-price { font-size: 28px; line-height: 36px; }
+      .product-description { font-size: 15px; line-height: 23px; }
+      .product-specs { margin-top: 32px; }
+      .product-specs-title { font-size: 28px; line-height: 36px; }
+      .product-specs-grid { gap: 20px; }
+      .product-specs-grid > div {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+        padding-block: 10px;
+        font-size: 14px;
+      }
+      .product-specs-grid dd { margin: 0; text-align: right; }
+      .product-option { margin-top: 30px; }
+      .product-option-heading { margin-bottom: 12px; }
+      .product-option-label { font-size: 12px; }
+      .product-sizes { gap: 14px; }
+      .product-sole { min-height: 75px; gap: 12px; }
+      .product-sole-photo { width: 54px; height: 54px; }
+      .product-quantity-input { width: 76px; }
+      .product-actions { gap: 12px; }
+      .product-action { min-height: 56px; font-size: 12px; letter-spacing: 0.1em; }
+      .product-action-icon { flex-basis: 56px; }
+    }
+
     /* Hide number input arrows */
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button {
@@ -681,12 +810,6 @@ const cartProduct = { id: product.id, name: product.name, price: product.price, 
 
       btnAddToCart?.addEventListener('click', () => handleAddToCart(false));
       btnBuyNow?.addEventListener('click', () => handleAddToCart(true));
-
-      // Mobile Sticky Floating Buttons
-      const mobileAddCartBtn = document.getElementById('mobile-add-cart-btn');
-      const mobileBuyNowBtn = document.getElementById('mobile-buy-now-btn');
-      mobileAddCartBtn?.addEventListener('click', () => handleAddToCart(false));
-      mobileBuyNowBtn?.addEventListener('click', () => handleAddToCart(true));
 
       // Interactive Thumbnail Image Switcher
       function bindThumbnails() {

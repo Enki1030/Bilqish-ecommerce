@@ -4,8 +4,9 @@ import { whatsappUrl } from '../lib/store.mjs';
 
 interface Props {
   transparent?: boolean;
+  productLayout?: boolean;
 }
-const { transparent = false } = Astro.props;
+const { transparent = false, productLayout = false } = Astro.props;
 const path = Astro.url.pathname;
 const searchTerm = path === '/' ? Astro.url.searchParams.get('q') ?? '' : '';
 const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sepatu pantofel atau kerja sama grosir');
@@ -15,6 +16,7 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
 <header
   id="main-header"
   data-theme="editorial"
+  data-product-layout={productLayout ? '' : undefined}
   class={`w-full top-0 z-[100] transition-colors duration-300 border-b ${transparent ? 'fixed bg-transparent border-transparent is-transparent' : 'sticky bg-ivory border-line'}`}
 >
   <div class="header-bar max-w-[1400px] mx-auto px-6 md:px-10 h-20 grid grid-cols-[auto_1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4">
@@ -77,7 +79,12 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
       </button>
 
       {/* Mobile Auth */}
-      <div class="xl:hidden">
+      {productLayout && (
+        <button id="product-mobile-search" type="button" aria-label="Cari sepatu" aria-controls="mobile-nav-drawer" class="flex size-10 items-center justify-center text-ink hover:text-oxblood xl:hidden">
+          <svg aria-hidden="true" class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        </button>
+      )}
+      <div class={productLayout ? 'hidden' : 'xl:hidden'}>
         <a
           href="/login"
           id="mobile-login-link"
@@ -398,6 +405,10 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
   }
 
   mobileToggleBtn?.addEventListener('click', openMobileMenu);
+  document.getElementById('product-mobile-search')?.addEventListener('click', () => {
+    openMobileMenu();
+    mobileDrawer?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true });
+  });
   mobileBackdrop?.addEventListener('click', closeMobileMenu);
   mobileCloseBtn?.addEventListener('click', closeMobileMenu);
 
@@ -435,6 +446,33 @@ const whatsapp = whatsappUrl('Halo Admin Ballqish, saya ingin tanya mengenai sep
 </script>
 
 <style is:global>
+  #main-header[data-product-layout] .header-bar {
+    width: calc(100% - 80px);
+    max-width: 1328px;
+    height: 71px;
+    padding-inline: 0;
+  }
+
+  #main-header[data-product-layout] nav .nav-link { letter-spacing: 0.11em; }
+
+  @media (width < 1280px) {
+    #main-header[data-product-layout] .header-bar {
+      width: calc(100% - 32px);
+      height: 63px;
+      grid-template-columns: 84px minmax(0, 1fr) 84px;
+      gap: 0;
+    }
+    #main-header[data-product-layout] #header-brand { display: block; }
+    #main-header[data-product-layout] .header-bar > div:last-child { gap: 4px; }
+    #main-header[data-product-layout] #favorites-btn { display: none; }
+    #main-header[data-product-layout] #product-mobile-search { order: -1; }
+    #main-header[data-product-layout] #cart-button { width: 40px; }
+  }
+
+  @media (768px <= width < 1280px) {
+    #main-header[data-product-layout] .header-bar { width: calc(100% - 48px); height: 71px; }
+  }
+
   /* Navigation link typography — Editorial Luxury */
   /* Navigation link — disamakan dengan tipografi tombol:
      Manrope 11px / 400 / uppercase, hanya letter-spacing diperkecil
