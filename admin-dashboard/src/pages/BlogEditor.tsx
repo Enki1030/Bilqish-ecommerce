@@ -317,7 +317,7 @@ export default function BlogEditor() {
     );
   };
 
-  const categories = ['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Behind the Scenes'];
+  const categories = ['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes'];
 
   if (loading) {
     return (

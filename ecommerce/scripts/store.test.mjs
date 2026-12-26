@@ -1,9 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { relatedArticles } from '../src/lib/relatedArticles.mjs';
 import { httpsRedirect, securityHeaders } from '../src/lib/server/security.mjs';
 import { contactChannel, marketplaceProductLink, whatsappUrl } from '../src/lib/store.mjs';
 
 const site = 'https://ballqish.com';
+
+test('related articles keep every article reachable even when one category fills the widget', () => {
+  const articles = ['grosir', 'gaya-a', 'gaya-b', 'gaya-c', 'gaya-d'].map(slug => ({
+    slug,
+    category: slug === 'grosir' ? 'Grosir & Usaha' : 'Gaya & Tren',
+  }));
+
+  for (const [index, article] of articles.entries()) {
+    const recommendations = relatedArticles(articles, article.slug);
+    assert.equal(recommendations.length, 3);
+    assert.equal(new Set(recommendations).size, 3);
+    assert.ok(!recommendations.includes(article));
+    assert.ok(recommendations.includes(articles[(index + 1) % articles.length]));
+  }
+  assert.deepEqual(relatedArticles(articles, 'gaya-d').map(article => article.slug),
+    ['gaya-a', 'gaya-b', 'grosir']);
+  assert.deepEqual(relatedArticles(articles.slice(0, 1), 'grosir'), []);
+});
 
 test('only plain HTTP on the storefront domain is redirected, keeping path and query', () => {
   assert.equal(httpsRedirect(new URL('http://ballqish.com/login?redirect=%2Fblog'), null, site), 'https://ballqish.com/login?redirect=%2Fblog');
