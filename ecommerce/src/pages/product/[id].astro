@@ -8,7 +8,7 @@ import { siteOrigin } from '../../lib/site';
 import Breadcrumbs from '../../components/Breadcrumbs.astro';
 import ProductCard from '../../components/ProductCard.astro';
 import { breadcrumbs, collectionOf, collections, loadCatalog, productHeading } from '../../lib/catalog';
-import { b2bMinimum, marketplaceProductLink } from '../../lib/store.mjs';
+import { b2bMinimum, marketplaceProductLink, store } from '../../lib/store.mjs';
 
 if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
