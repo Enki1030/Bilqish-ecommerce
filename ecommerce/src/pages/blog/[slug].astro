@@ -372,11 +372,11 @@ const jsonLd = [breadcrumbs(siteOrigin, [{ name: 'Blog', path: '/blog' }, { name
     if (slug && !navigator.webdriver) {
       const key = 'ballqish.read:' + slug;
       let counted = false;
-      try {
-        counted = sessionStorage.getItem(key) === '1';
-        sessionStorage.setItem(key, '1');
-      } catch {}
-      if (!counted) void supabase.rpc('record_article_view', { target_slug: slug }).then(() => {}, () => {});
+      try { counted = sessionStorage.getItem(key) === '1'; } catch {}
+      if (!counted) void supabase.rpc('record_article_view', { target_slug: slug }).then(({ error }) => {
+        if (error) return;
+        try { sessionStorage.setItem(key, '1'); } catch {}
+      }, () => {});
     }
   </script>
 </Layout>

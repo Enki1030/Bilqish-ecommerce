@@ -32,7 +32,9 @@ test('email is sent once per batch and provider failures are classified', async 
   assert.equal(request.headers['Idempotency-Key'], 'ballqish-admin/nomor-1');
   assert.deepEqual(JSON.parse(request.body).to, ['admin@example.test']);
   assert.deepEqual(await send(async () => { throw new TypeError('network'); }), { unknown: true });
-  assert.deepEqual(await send(respond(409, { name: 'invalid_idempotent_request' })), { sent: true });
+  const conflict = await send(respond(409, { name: 'invalid_idempotent_request' }));
+  assert.match(conflict.failure, /perubahan isi/);
+  assert.equal(conflict.retry, false);
   assert.deepEqual(await send(respond(409, { name: 'concurrent_idempotent_requests' })), { unknown: true });
   assert.equal((await send(respond(429))).retry, true);
   assert.equal((await send(respond(500))).retry, true);

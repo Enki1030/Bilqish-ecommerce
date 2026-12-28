@@ -426,6 +426,7 @@ try {
   await db.exec('reset role');
   await query("update public.orders set fulfillment_status='completed',completed_at=now() where fulfillment_status in ('ready','processing') and id<>$1",[paid.id]);
   await query("update public.orders set fulfillment_status='canceled',payment_status='unpaid' where payment_status='review' and id<>$1",[walkedAway.id]);
+  await query("delete from public.admin_notifications where kind='new_order' and order_id<>$1",[paid.id]);
   await query("update public.products set stock=100 where stock_mode='aggregate'");
   await query('update public.product_size_stocks set stock=100');
   const active=()=>query('select kind,title,body,link,email_status from public.admin_notifications where resolved_at is null order by id');
@@ -491,6 +492,15 @@ try {
   const test=await claimEmail();
   assert.deepEqual(test.items.map(item=>item.kind),['test']);
   await worker('select public.finish_admin_notification_email($1)',[test.batch]);
+  await db.exec('reset role');
+  await query('update public.products set stock=50 where id=$1',[h]);
+  const fastOrder=await openSnap(1,'h/quick');
+  await query("select public.apply_sandbox_payment($1,'paid-quick','settlement',75000)",[fastOrder.external]);
+  await asAdmin();
+  await query("select public.advance_admin_order($1,'process')",[fastOrder.id]);
+  await refresh();
+  assert.deepEqual(await query("select email_status, resolved_at is not null as resolved from public.admin_notifications where order_id=$1 and kind='new_order'",[fastOrder.id]),
+    [{email_status:'pending',resolved:true}]);
   assert.equal((await worker('select public.admin_notification_email_due() as due'))[0].due,false);
   console.log('PASS email settings, digest claims, crash-safe batches, retries, repeat alerts and test email');
 

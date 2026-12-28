@@ -15,8 +15,7 @@ declare
   result extensions.http_response;
   problem text;
 begin
-  perform public.sync_admin_notifications();
-  -- Fungsi hanya dipanggil saat ada email yang harus dikirim.
+  -- Sinkronisasi memakai transaksi cron terpisah agar Edge Function melihat antrean yang sudah tersimpan.
   if public.admin_notification_email_due() then
     begin
       select decrypted_secret into strict worker_secret from vault.decrypted_secrets where name='ballqish_admin_notification';
@@ -46,6 +45,9 @@ end $$;
 revoke all on function ballqish_private.send_admin_notifications() from public,anon,authenticated,service_role;
 
 select cron.schedule('ballqish-admin-notifications','*/5 * * * *',
+  'select public.sync_admin_notifications()');
+
+select cron.schedule('ballqish-admin-notification-email','1-59/5 * * * *',
   'select ballqish_private.send_admin_notifications()');
 
 commit;

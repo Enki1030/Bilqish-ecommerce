@@ -20,9 +20,7 @@ const articles = (rawArticles || []).map(article => ({ ...article, cover_image: 
 const featuredArticles = articles.slice(0, 3);
 const restArticles = articles.slice(3);
 
-// Tab hanya untuk kategori yang sudah berisi artikel.
-const categories = ['Semua', ...['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes']
-  .filter(category => articles.some(article => article.category === category))];
+const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes'];
 const pageSize = 12;
 const jsonLd = [breadcrumbs(siteOrigin, [{ name: 'Blog', path: '/blog' }]), {
   '@context': 'https://schema.org', '@type': 'ItemList', name: 'Blog Ballqish',

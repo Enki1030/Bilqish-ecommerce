@@ -24,7 +24,7 @@ create table public.admin_notifications (
   -- Terisi ketika keadaannya sudah berlalu, misalnya pesanan diproses atau stok ditambah.
   resolved_at timestamptz,
   email_status text not null default 'pending' check (email_status in ('pending','sending','sent','failed','skipped')),
-  email_batch uuid, email_attempts integer not null default 0,
+  email_batch uuid, email_recipients text[], email_attempts integer not null default 0,
   email_due_at timestamptz not null default now(), email_sent_at timestamptz
 );
 -- Satu keadaan hanya punya satu notifikasi aktif. Jika terulang setelah selesai, notifikasi baru dibuat.
@@ -41,7 +41,27 @@ grant select on public.admin_notification_settings,public.admin_notifications to
 create policy admin_notification_settings_read on public.admin_notification_settings for select to authenticated using ((select public.is_admin()));
 create policy admin_notifications_read on public.admin_notifications for select to authenticated using ((select public.is_admin()));
 create trigger admin_audit after update of recipients,enabled,kinds on public.admin_notification_settings
-  for each row execute function public.record_admin_change();
+  for each row execute function public.record_admin_change('recipients');
+
+-- Rekam pembayaran saat statusnya berubah agar pesanan yang langsung diproses tetap masuk antrean.
+create function public.queue_paid_order_notification() returns trigger
+language plpgsql volatile security definer set search_path='' as $$
+declare pairs bigint;
+begin
+  select coalesce(sum(i.quantity),0) into pairs from public.order_items i where i.order_id=new.id;
+  insert into public.admin_notifications(kind,dedupe_key,order_id,title,body,link)
+  values ('new_order','new_order:' || new.id,new.id,
+    case when new.is_simulation then '[Simulasi] ' else '' end || 'Pesanan baru #' || upper(left(new.id::text,8)),
+    pairs || ' pasang, total Rp ' || replace(to_char(new.total_amount,'FM999,999,999,999,990'),',','.')
+      || '. Sudah dibayar dan siap diproses.','/orders')
+  on conflict (dedupe_key) where resolved_at is null do nothing;
+  return null;
+end $$;
+revoke all on function public.queue_paid_order_notification() from public,anon,authenticated,service_role;
+create trigger order_paid_notification after update of payment_status,fulfillment_status on public.orders
+  for each row when (new.payment_status='paid' and new.fulfillment_status='ready'
+    and (old.payment_status is distinct from new.payment_status or old.fulfillment_status is distinct from new.fulfillment_status))
+  execute function public.queue_paid_order_notification();
 
 -- Mencocokkan notifikasi dengan keadaan toko saat ini. Aman dijalankan berulang kali.
 -- Isi notifikasi tidak memuat nama, telepon, atau alamat pelanggan karena akan dikirim lewat email.
@@ -106,7 +126,7 @@ begin
   from stock where units>threshold and empty_sizes is not null;
 
   update public.admin_notifications n set resolved_at=now(),
-    email_status=case when n.email_status='pending' then 'skipped' else n.email_status end
+    email_status=case when n.email_status='pending' and n.kind<>'new_order' then 'skipped' else n.email_status end
   where n.resolved_at is null and n.kind<>'test'
     and not exists (select from pg_temp.current_admin_conditions c where c.dedupe_key=n.dedupe_key);
 
@@ -172,12 +192,25 @@ language plpgsql volatile security definer set search_path='' as $$
 declare settings public.admin_notification_settings%rowtype; batch uuid;
 begin
   select * into strict settings from public.admin_notification_settings for update;
+  -- Jangan ulangi pengiriman yang penerimanya sudah diganti atau jenisnya dinonaktifkan.
+  update public.admin_notifications n set email_status='failed',
+    resolved_at=case when n.kind='test' then now() else n.resolved_at end
+  where n.email_status='sending' and n.email_due_at<=now()
+    and exists (select from public.admin_notifications b where b.email_batch=n.email_batch and b.email_status='sending'
+      and (b.email_recipients is distinct from settings.recipients
+        or (b.kind<>'test' and not (settings.enabled and b.kind=any(settings.kinds)))));
   if cardinality(settings.recipients)=0 then return null; end if;
+  update public.admin_notifications n set email_status='failed',
+    resolved_at=case when n.kind='test' then now() else n.resolved_at end
+  where n.email_status='sending' and n.email_due_at<=now() and n.email_attempts>=6;
+  if found then
+    update public.admin_notification_settings set last_error='Status pengiriman belum terkonfirmasi setelah enam percobaan.';
+  end if;
   select n.email_batch into batch from public.admin_notifications n
     where n.email_status='sending' and n.email_due_at<=now() order by n.email_due_at,n.id limit 1;
   if batch is null then
     batch := gen_random_uuid();
-    update public.admin_notifications set email_status='sending',email_batch=batch where id in (
+    update public.admin_notifications set email_status='sending',email_batch=batch,email_recipients=settings.recipients where id in (
       select n.id from public.admin_notifications n where n.email_status='pending' and n.email_due_at<=now()
         and (n.kind='test' or (settings.enabled and n.kind=any(settings.kinds)))
       order by n.id limit 50 for update);
@@ -197,6 +230,7 @@ begin
     email_status=case when failure is null then 'sent' when can_retry and n.email_attempts<6 then 'pending' else 'failed' end,
     email_sent_at=case when failure is null then now() end,
     email_batch=case when failure is null then n.email_batch end,
+    email_recipients=null,
     email_due_at=now()+make_interval(mins=>least(60,5*(2^n.email_attempts)::integer)),
     resolved_at=case when n.kind='test' and (failure is null or not can_retry or n.email_attempts>=6) then now() else n.resolved_at end
   where n.email_batch=batch and n.email_status='sending';

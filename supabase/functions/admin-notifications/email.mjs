@@ -43,8 +43,9 @@ export async function sendEmail({ apiKey, from, batch, recipients, email, fetche
   }
   if (response.ok) return { sent: true };
   const detail = await response.json().catch(() => null);
-  // Kelompok ini sudah pernah diterima penyedia. Isinya bisa berbeda karena penerima diubah di antaranya.
-  if (response.status === 409 && detail?.name === 'invalid_idempotent_request') return { sent: true };
+  if (response.status === 409 && detail?.name === 'invalid_idempotent_request') {
+    return { failure: 'Resend mendeteksi perubahan isi pada percobaan ulang. Periksa riwayat pengiriman.', retry: false };
+  }
   if (response.status === 409) return { unknown: true };
   const reasons = {
     401: 'API key Resend tidak valid.',
