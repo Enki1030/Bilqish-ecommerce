@@ -327,7 +327,17 @@ Skema Ballqish mendukung stok agregat dan stok per ukuran. Gunakan kontrol aloka
 
 ### Stok pesanan yang ditinggalkan
 
-Skrip opsional `supabase/production/enable_order_maintenance_cron.sql` menjalankan pelepasan reservasi kedaluwarsa sesuai aturan checkout. Pesanan Sandbox ditandai sebagai simulasi. Pesanan yang lunas tetap mengurangi stok dan masuk laporan setelah selesai, sesuai alur demo.
+Pesanan yang tidak dibayar melepaskan stoknya sendiri:
+
+| Keadaan | Stok dilepas |
+|---|---|
+| Belum membuka pembayaran | Saat masa reservasi habis |
+| Membuka QRIS, tetapi Midtrans belum mencatat transaksi | 15 menit setelah masa reservasi habis |
+| Transaksi tercatat, tetapi tidak dibayar dan kabarnya tidak datang | 60 menit setelah masa reservasi habis |
+
+Katalog langsung menampilkan stok itu sebagai tersedia, dan checkout berikutnya melepas reservasi lama lebih dulu. Jadwal di `supabase/production/enable_order_maintenance_cron.sql` tetap wajib dijalankan selama checkout aktif, agar status pesanan di admin ikut diperbarui. Admin juga dapat membatalkan pesanan yang sudah melewati batas tersebut.
+
+Pembayaran yang datang setelah stok dilepas masuk **Terkendala** untuk diperiksa. Pesanan Sandbox ditandai sebagai simulasi. Pesanan yang lunas tetap mengurangi stok dan masuk laporan setelah selesai, sesuai alur demo.
 
 ### Pembayaran
 

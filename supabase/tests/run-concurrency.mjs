@@ -138,6 +138,21 @@ try {
     JSON.stringify(outcome),
   );
   console.log('PASS concurrent expiry and settlement leave a single consistent stock and payment state');
+
+  await pool.query('update public.products set stock=20 where id=any($1)',[[stockA,stockB]]);
+  await pool.query("update public.orders set allocation_state='released',stock_released_at=now(),fulfillment_status='canceled' where allocation_state='held'");
+  const basket=reversed=>{ const items=[stockA,stockB].map(product_id=>({product_id,size:'39',quantity:1})); return reversed ? items.reverse() : items; };
+  const abandoned=await Promise.all(Array.from({length:20},(_,index)=>reserve(basket(index%2===1))));
+  await pool.query("update public.orders set hold_expires_at=now()-interval '1 hour' where id=any($1)",[abandoned]);
+  const release=()=>pool.query('select public.release_expired_orders() as released').then(result=>result.rows[0].released);
+  // Semua stok masih tertahan, jadi pelepasan pertama harus selesai sebelum checkout baru dimulai.
+  const released=(await Promise.all([release(),release(),release()])).reduce((sum,count)=>sum+count,0);
+  assert.equal(released,20);
+  await Promise.all([...Array.from({length:20},(_,index)=>reserve(basket(index%2===0))),release(),release()]);
+  const {rows:holds}=await pool.query(`select i.product_id,sum(i.quantity)::int as units from public.order_items i
+    join public.orders o on o.id=i.order_id where o.allocation_state='held' and i.product_id=any($1) group by 1`,[[stockA,stockB]]);
+  assert.deepEqual(holds.map(row=>row.units),[20,20]);
+  console.log('PASS concurrent releases and reversed checkouts free every abandoned hold once without deadlock');
 } finally {
   await pool.end();
   if(started) await embedded.stop();

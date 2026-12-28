@@ -1,5 +1,5 @@
--- Opsional. Jalankan setelah migrasi 20261226000100.
--- Melepas reservasi kedaluwarsa yang memenuhi aturan checkout.
+-- Wajib selama checkout aktif. Jalankan sekali setelah migrasi 20261228000100.
+-- Melepas stok pesanan yang ditinggalkan setiap 5 menit.
 begin;
 create extension if not exists pg_cron;
 select cron.schedule('ballqish-order-maintenance','*/5 * * * *',

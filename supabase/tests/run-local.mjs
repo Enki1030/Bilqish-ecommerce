@@ -363,6 +363,59 @@ try {
     [{product_id:null,product_name:'Abandoned test',price:60000}]);
   assert.deepEqual(await query('select count(*)::int as count from public.cart_items where product_id=$1',[c]),[{count:0}]);
   console.log('PASS permanent product deletion requires admin MFA, protects open orders, and preserves completed order snapshots');
+  await db.exec('reset role');
+  const asAdmin=async()=>{ await role('authenticated',admin); await query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({sub:admin,aal:'aal2'})]); };
+  const h=randomUUID();
+  await query(`insert into public.products(id,name,price,weight_grams,status,stock_mode,stock,sizes)
+    values ($1,'Hold test',60000,700,'active','aggregate',20,array['39'])`,[h]);
+  const available=async()=>{ await role('anon'); return (await query('select available::int from public.get_catalog_availability($1)',[h]))[0].available; };
+  const release=async()=>{ await role('service_role',buyer); return (await query('select public.release_expired_orders() as released'))[0].released; };
+  const age=async(id,minutes)=>{ await db.exec('reset role'); await query("update public.orders set hold_expires_at=now()-make_interval(mins=>$2) where id=$1",[id,minutes]); };
+  const openSnap=async(quantity,key)=>{
+    await role('service_role',buyer);
+    const id=await checkout(buyer,randomUUID(),key,h,'39',quantity);
+    const result=(await query('select public.claim_sandbox_snap($1,$2,$3) as r',[id,buyer,randomUUID()]))[0].r;
+    await query('select public.finish_sandbox_snap($1,$2)',[result.externalId,'fixture-token']);
+    return {id,external:result.externalId};
+  };
+
+  const walkedAway=await openSnap(20,'h/away');
+  assert.equal(await available(),0);
+  await age(walkedAway.id,5);
+  assert.equal(await available(),0);
+  assert.equal(await release(),0);
+  await asAdmin();
+  await assert.rejects(query("select public.advance_admin_order($1,'cancel')",[walkedAway.id]),/Invalid fulfillment transition/);
+  await age(walkedAway.id,16);
+  assert.equal(await available(),20);
+  assert.equal(await release(),1);
+  assert.equal(await available(),20);
+  await db.exec('reset role');
+  assert.deepEqual(await query('select fulfillment_status,allocation_state,cancel_reason from public.orders where id=$1',[walkedAway.id]),
+    [{fulfillment_status:'canceled',allocation_state:'released',cancel_reason:'payment_not_completed'}]);
+  await role('service_role',buyer);
+  const lateTotal=60000*20+15000;
+  assert.deepEqual(await query("select public.apply_sandbox_payment($1,'late-h','settlement',$2) as state",[walkedAway.external,lateTotal]),[{state:'review'}]);
+  await db.exec('reset role');
+  assert.equal((await query('select stock from public.products where id=$1',[h]))[0].stock,20);
+
+  const lostWebhook=await openSnap(3,'h/lost');
+  await query("select public.apply_sandbox_payment($1,'pending-h','pending',195000)",[lostWebhook.external]);
+  await age(lostWebhook.id,30);
+  assert.equal(await available(),17);
+  assert.equal(await release(),0);
+  await age(lostWebhook.id,61);
+  assert.equal(await available(),20);
+  await asAdmin();
+  assert.deepEqual(await query("select public.advance_admin_order($1,'cancel') as state",[lostWebhook.id]),[{state:'canceled'}]);
+  assert.equal(await release(),0);
+
+  const paid=await openSnap(2,'h/paid');
+  await query("select public.apply_sandbox_payment($1,'paid-h','settlement',135000)",[paid.external]);
+  await age(paid.id,500);
+  assert.equal(await release(),0);
+  assert.equal(await available(),18);
+  console.log('PASS abandoned payments free stock at 15 or 60 minutes, late payments go to review, paid orders keep stock');
 } finally {
   await db.close();
 }

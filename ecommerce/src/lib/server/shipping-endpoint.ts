@@ -293,6 +293,9 @@ export const POST: APIRoute = async ({ request, params }) => {
     if (!uuid(input.requestId) || typeof input.service!=='string') throw new ShippingError('shipping_bad_request',400);
     if (!isWhatsAppNumber(address.recipient_phone)) throw new ShippingError('checkout_invalid_phone',422);
     const quote=signer.verify(input.quote,{...binding,service:input.service});
+    // Lepaskan dulu reservasi yang ditinggalkan, karena katalog sudah menampilkannya sebagai stok tersedia.
+    const {error: releaseError}=await db.rpc('release_expired_orders');
+    if (releaseError) console.warn('ballqish.checkout.release', { code: releaseError.code });
     const {data:orderId,error}=await db.rpc('create_reserved_order',{
       buyer:user.id,request_id:input.requestId,fingerprint:createHash('sha256')
         .update(JSON.stringify([binding,quote.service,quote.cost])).digest('hex'),
