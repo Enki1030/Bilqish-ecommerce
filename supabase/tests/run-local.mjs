@@ -44,7 +44,8 @@ try {
     grant usage on schema auth,storage to anon,authenticated,service_role;
   `);
   const migrations = new URL('../migrations/', import.meta.url);
-  for (const name of (await readdir(migrations)).filter(x=>x.endsWith('.sql')).sort()) {
+  const singleOrderEmail = '20261228000500_one_email_per_paid_order.sql';
+  for (const name of (await readdir(migrations)).filter(x=>x.endsWith('.sql') && x!==singleOrderEmail).sort()) {
     try { await db.exec(await readFile(new URL(name,migrations),'utf8')); }
     catch(error) { throw Error(name + ': ' + error.message); }
   }
@@ -306,10 +307,10 @@ try {
   console.log('PASS an admin with a verified factor needs a second-step session');
 
   await role('authenticated',other);
-  const address=text=>query("insert into public.user_addresses(user_id,recipient_name,recipient_phone,full_address) values($1,'A','08123456789',$2)",[other,text]);
-  await assert.rejects(address('A'.repeat(1001)),/user_addresses_text_limits/);
-  for (let i=0;i<20;i++) await address('Alamat '+i);
-  await assert.rejects(address('Alamat 21'),/Batas jumlah data/);
+  const insertAddressFixture=text=>query("insert into public.user_addresses(user_id,recipient_name,recipient_phone,full_address) values($1,'A','08123456789',$2)",[other,text]);
+  await assert.rejects(insertAddressFixture('A'.repeat(1001)),/user_addresses_text_limits/);
+  for (let i=0;i<20;i++) await insertAddressFixture('Alamat '+i);
+  await assert.rejects(insertAddressFixture('Alamat 21'),/Batas jumlah data/);
   const fill=n=>query(`insert into public.cart_items(user_id,product_id,variant_key,mode,size,quantity)
     select $1,$2,g::text,'retail','39',1 from generate_series(1,$3::int) g
     on conflict (user_id,variant_key) do update set quantity=2`,[other,c,n]);
@@ -515,6 +516,50 @@ try {
   assert.deepEqual(await query('select a.slug,v.total::int,v.last_30_days::int from public.article_view_totals v join public.articles a on a.id=v.article_id'),
     [{slug:'public',total:3,last_30_days:3}]);
   console.log('PASS article views count published articles only and stay private to admins');
+
+  await db.exec('reset role');
+  await db.exec(await readFile(new URL(singleOrderEmail,migrations),'utf8'));
+  const secondProduct = randomUUID();
+  await query(`insert into public.products(id,name,model,price,weight_grams,status,stock_mode,stock,sizes)
+    values ($1,'G60 fixture','G60',70000,700,'active','aggregate',20,array['40'])`,[secondProduct]);
+  await query(`insert into public.user_addresses(user_id,recipient_name,recipient_phone,full_address,district,city,provider_destination_key)
+    values ($1,'Fixture Buyer','0123','Synthetic address','Wonokromo','Surabaya','002')`,[buyer]);
+  await asAdmin();
+  await settings(['admin@example.test'],true,['new_order']);
+  assert.equal(await claimEmail(),null);
+  await role('service_role',buyer);
+  const firstId=(await query('select public.create_reserved_order($1,$2,$3,$4,$5,$6,$7,$8) as id',[
+    buyer,randomUUID(),'two-products',JSON.stringify([
+      {product_id:h,size:'39',quantity:2},
+      {product_id:secondProduct,size:'40',quantity:1},
+    ]),JSON.stringify(address),JSON.stringify({...shipping,subtotal:190000,weight:2300}),'digital',expires,
+  ]))[0].id;
+  const snap=(await query('select public.claim_sandbox_snap($1,$2,$3) as value',[firstId,buyer,randomUUID()]))[0].value;
+  await query('select public.finish_sandbox_snap($1,$2)',[snap.externalId,'fixture-token']);
+  await query("select public.apply_sandbox_payment($1,'paid-first','settlement',205000)",[snap.externalId]);
+  await query("select public.apply_sandbox_payment($1,'paid-first','settlement',205000)",[snap.externalId]);
+  const nextOrder=await openSnap(1,'h/next-email');
+  await query("select public.apply_sandbox_payment($1,'paid-second','settlement',75000)",[nextOrder.external]);
+
+  const firstEmail=await claimEmail();
+  assert.equal(firstEmail.items.length,1);
+  assert.equal(firstEmail.batch,firstId);
+  const orderEmail=firstEmail.items[0].order;
+  assert.equal(orderEmail.destination,'Wonokromo, Surabaya');
+  assert.equal(orderEmail.total,205000);
+  assert.deepEqual(orderEmail.items.map(item=>item.quantity).sort(),[1,2]);
+  assert.ok(!JSON.stringify(orderEmail).includes('Synthetic address'));
+  await worker("select public.finish_admin_notification_email($1,'Retry',true)",[firstEmail.batch]);
+  const nextEmail=await claimEmail();
+  assert.equal(nextEmail.items.length,1);
+  assert.equal(nextEmail.batch,nextOrder.id);
+  await worker('select public.finish_admin_notification_email($1)',[nextEmail.batch]);
+  await db.exec('reset role');
+  await query('update public.admin_notifications set email_due_at=now() where order_id=$1',[firstId]);
+  assert.deepEqual(await claimEmail(),firstEmail);
+  await worker('select public.finish_admin_notification_email($1)',[firstEmail.batch]);
+  assert.equal(await claimEmail(),null);
+  console.log('PASS two products in one email, two orders in two emails, stable retries and duplicate payment suppression');
 } finally {
   await db.close();
 }

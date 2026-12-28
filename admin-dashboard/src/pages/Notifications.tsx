@@ -114,7 +114,7 @@ function EmailSettings() {
 
   async function save(current: NotificationSettings) {
     const { error, status } = await supabase.rpc('save_admin_notification_settings', {
-      new_recipients: recipients.split(/[\s,;]+/).filter(Boolean), new_enabled: current.enabled, new_kinds: current.kinds,
+      new_recipients: recipients.split(/[\s,;]+/).filter(Boolean), new_enabled: current.enabled, new_kinds: ['new_order'],
     });
     if (!error) return true;
     const message = error.code === '22023' ? error.message + '.'
@@ -133,7 +133,7 @@ function EmailSettings() {
     setNotice('');
     if (await save(settings)) {
       await load();
-      setNotice(settings.enabled ? 'Pengaturan tersimpan. Email dikirim paling lambat 5 menit setelah ada notifikasi.' : 'Pengaturan tersimpan. Email dimatikan.');
+      setNotice(settings.enabled ? 'Pengaturan tersimpan. Setiap pesanan lunas mendapat satu email.' : 'Pengaturan tersimpan. Email dimatikan.');
     }
     setBusy(false);
   }
@@ -146,14 +146,14 @@ function EmailSettings() {
       const { error } = await supabase.rpc('request_test_notification');
       await load();
       if (error) void feedback.alert('Email percobaan belum bisa dibuat. Periksa koneksi, lalu coba lagi.');
-      else setNotice(running ? 'Email percobaan akan tiba dalam 5 menit. Periksa juga folder Spam.' : 'Email percobaan sudah diantrekan, tetapi pengirim email belum berjalan.');
+      else setNotice(running ? 'Email percobaan masuk antrean kirim. Cek inbox atau folder Spam sebentar lagi.' : 'Email percobaan sudah diantrekan, tetapi pengirim email belum berjalan.');
     }
     setBusy(false);
   }
 
   return <section className="ledger-panel" aria-labelledby="email-settings-title">
     <h2 id="email-settings-title" className="ledger-heading">Notifikasi lewat email</h2>
-    <p className="owner-subtitle">Admin tidak perlu membuka halaman ini terus-menerus. Notifikasi yang berdekatan digabung menjadi satu email.</p>
+    <p className="owner-subtitle">Satu email untuk setiap pesanan yang sudah dibayar, berisi semua barang dalam pesanan itu.</p>
     <p className={'mt-4 text-sm ' + (running && !settings.last_error ? '' : 'text-rose-700')} role="status">
       {running ? `Pengirim email berjalan, terakhir diperiksa ${time(settings.last_checked_at!)}.`
         : settings.last_checked_at ? `Pengirim email berhenti sejak ${time(settings.last_checked_at)}. Periksa jadwal di Supabase.`
@@ -168,12 +168,6 @@ function EmailSettings() {
           placeholder="nama@gmail.com" className="owner-control w-full max-w-md" />
         <span className="text-sm font-normal text-gray-700">Maksimal 5 alamat, satu per baris.</span>
       </label>
-      <fieldset><legend className="text-[15px] font-semibold">Kirim email untuk</legend>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">{notificationKinds.map(kind => <label key={kind.id} className="flex items-start gap-3 text-[15px]">
-          <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-ledger-accent" checked={settings.kinds.includes(kind.id)}
-            onChange={event => setSettings({ ...settings, kinds: event.target.checked ? [...settings.kinds, kind.id] : settings.kinds.filter(id => id !== kind.id) })} />
-          <span>{kind.label}<span className="block text-sm text-gray-700">{kind.help}</span></span></label>)}</div>
-      </fieldset>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className="owner-control owner-control-primary" disabled={busy}>Simpan</button>
         <button type="button" className="owner-control" disabled={busy || !recipients.trim()} onClick={() => void sendTest()}>Simpan dan kirim email percobaan</button>

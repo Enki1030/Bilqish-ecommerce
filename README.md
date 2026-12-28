@@ -364,7 +364,7 @@ Menu **Notifikasi** menampilkan pesanan baru, pesanan yang menunggu lebih dari 2
 | `ADMIN_NOTIFICATION_FROM` | Opsional, misalnya `Ballqish <notifikasi@ballqish.com>` setelah domain terverifikasi |
 | `ADMIN_URL` | Opsional, alamat dashboard. Bawaannya `https://ballqish-admin.pages.dev` |
 
-Jadwal berjalan tiap 5 menit dan menggabungkan notifikasi yang berdekatan menjadi satu email. Isi email tidak memuat nama, telepon, atau alamat pelanggan. Pesanan Sandbox diberi tanda `[Simulasi]`. Bila pengiriman gagal, alasannya tampil di menu Notifikasi dan email dicoba lagi sampai enam kali.
+Pengirim memeriksa antrean setiap 10 detik. Setiap pesanan lunas memiliki satu email berisi semua barang dalam pesanan, tujuan kirim setingkat kecamatan dan kota, ongkir, serta total. Pengingat terlambat, kendala, dan stok tampil di dashboard. Pesanan Sandbox diberi tanda `[Simulasi]`. Bila pengiriman gagal, alasannya tampil di menu Notifikasi dan email dicoba lagi sampai enam kali.
 
 ### Jumlah pembaca artikel
 

@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.110.7';
 import { timingSafeEqual } from 'node:crypto';
 import { buildEmail, sendEmail } from './email.mjs';
+import { buildOrderEmail } from './order-email.mjs';
 
 // Dipanggil oleh jadwal di supabase/production/enable_admin_notification_cron.sql, bukan oleh browser.
 const json = (body: object, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -22,12 +23,14 @@ Deno.serve(async request => {
   if (error) return json({ error: 'database_unavailable' }, 503);
   if (!claim) return json({ sent: 0 });
 
+  const adminUrl = Deno.env.get('ADMIN_URL') || 'https://ballqish-admin.pages.dev';
+  const order = claim.items.length === 1 ? claim.items[0].order : null;
   const result = await sendEmail({
     apiKey,
     from: Deno.env.get('ADMIN_NOTIFICATION_FROM') || 'Ballqish <onboarding@resend.dev>',
     batch: claim.batch,
     recipients: claim.recipients,
-    email: buildEmail(claim.items, Deno.env.get('ADMIN_URL') || 'https://ballqish-admin.pages.dev'),
+    email: order ? buildOrderEmail(order, adminUrl) : buildEmail(claim.items, adminUrl),
   });
   // Bila hasilnya tidak jelas, kelompok dibiarkan dan dicoba lagi dengan nomor yang sama.
   if (result.unknown) return json({ sent: 0, pending: true });

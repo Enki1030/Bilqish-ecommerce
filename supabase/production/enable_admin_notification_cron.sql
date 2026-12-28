@@ -40,14 +40,15 @@ begin
       when others then problem := 'Edge Function tidak dapat dihubungi.';
     end;
   end if;
-  update public.admin_notification_settings set last_checked_at=now(),last_error=coalesce(problem,last_error);
+  update public.admin_notification_settings set last_checked_at=now(),last_error=coalesce(problem,last_error)
+  where only_row and (problem is not null or last_checked_at is null or last_checked_at<=now()-interval '1 minute');
 end $$;
 revoke all on function ballqish_private.send_admin_notifications() from public,anon,authenticated,service_role;
 
 select cron.schedule('ballqish-admin-notifications','*/5 * * * *',
   'select public.sync_admin_notifications()');
 
-select cron.schedule('ballqish-admin-notification-email','1-59/5 * * * *',
+select cron.schedule('ballqish-admin-notification-email','10 seconds',
   'select ballqish_private.send_admin_notifications()');
 
 commit;

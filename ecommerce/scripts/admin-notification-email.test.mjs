@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildEmail, sendEmail } from '../../supabase/functions/admin-notifications/email.mjs';
+import { buildOrderEmail } from '../../supabase/functions/admin-notifications/order-email.mjs';
 
 const admin = 'https://ballqish-admin.pages.dev/apa-saja';
 const order = { kind: 'new_order', title: '[Simulasi] Pesanan baru #AB12CD34', body: '2 pasang, total Rp 134.000.', link: '/orders?tab=new' };
 const stock = { kind: 'low_stock', title: 'Stok habis: <b>G80</b> & "T02"', body: 'Tidak ada pasang tersisa.', link: '/products' };
+
+const sale = {
+  id: '4c97c31a-5231-4e54-a47d-76325b3944ce', simulation: true, paid_at: '2026-12-28T09:38:00Z',
+  destination: 'Wonokromo, Surabaya', service: 'EZ', subtotal: 375000, shipping_cost: 16000, total: 391000,
+  items: [{ sku: 'T02', name: 'T02 Hitam', size: '42', quantity: 2, price: 125000, outsole: 'karet' },
+    { sku: 'G60', name: '<b>Hitam</b>', size: '40', quantity: 1, price: 125000 }],
+};
+
+test('one order email includes every item, prices, destination and a link to that order', () => {
+  const email = buildOrderEmail(sale, admin);
+  assert.equal(email.subject, '[Simulasi] Pesanan baru #4C97C31A');
+  assert.match(email.text, /T02 Hitam/);
+  assert.match(email.text, /G60 · <b>Hitam<\/b>/);
+  assert.match(email.text, /2 pasang × Rp 125\.000 = Rp 250\.000/);
+  assert.match(email.text, /Wonokromo, Surabaya/);
+  assert.match(email.text, /Total dibayar · Rp 391\.000/);
+  assert.ok(email.html.includes('&#60;b&#62;Hitam&#60;/b&#62;'));
+  assert.ok(!email.html.includes('<b>Hitam</b>'));
+  assert.ok(email.html.includes(`/orders?order=${sale.id}`));
+});
 
 test('a single notification becomes the subject and links to the admin', () => {
   const email = buildEmail([order], admin);

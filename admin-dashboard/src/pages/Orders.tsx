@@ -5,6 +5,7 @@ import { usesBallqishSchema, supabase } from '../lib/supabase';
 import { useSearchParams } from 'react-router-dom';
 import { OwnerDialog } from '../components/OwnerDialog';
 import { orderStage, orderWorkflow } from '../lib/orderStatus';
+import { linkedOrder } from '../lib/orderLink';
 import { Search, Package, Phone, User, RefreshCw, CheckCircle2, Truck, RotateCcw, SlidersHorizontal } from 'lucide-react';
 
 // Status Types & Definitions
@@ -43,12 +44,20 @@ export default function Orders() {
   
   // Filter States
   const [searchCategory, setSearchCategory] = useState<'id' | 'product' | 'customer'>('id');
-  const [searchQuery, setSearchQuery] = useState('');
+  const orderLink = linkedOrder(searchParams.toString());
+  const [searchQuery, setSearchQuery] = useState(orderLink);
   const [dateFilter, setDateFilter] = useState<'all' | 'today' | '7days' | '30days'>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'highest' | 'lowest'>('newest');
 
   const [filterDraft, setFilterDraft] = useState<{ search: typeof searchCategory; date: typeof dateFilter; sort: typeof sortBy; status: string } | null>(null);
   const openFilters = () => setFilterDraft({ search: searchCategory, date: dateFilter, sort: sortBy, status: activeSubTab });
+
+  useEffect(() => {
+    if (!orderLink) return;
+    setSearchCategory('id');
+    setSearchQuery(orderLink);
+    setDateFilter('all');
+  }, [orderLink]);
 
   useEffect(() => {
     fetchOrders();

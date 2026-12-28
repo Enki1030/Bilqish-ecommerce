@@ -1,4 +1,5 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { linkedOrder } from './lib/orderLink';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from './lib/supabase';
 import type { Session } from '@supabase/supabase-js';
@@ -149,9 +150,9 @@ function App() {
   return (
     <Router>
       <Routes>
-        <Route path="/login" element={!session ? <Login /> : <Navigate to="/dashboard" replace />} />
+        <Route path="/login" element={!session ? <Login /> : <OrderLoginRedirect signedIn />} />
         
-        <Route path="/" element={session && isAdmin ? <Layout /> : <Navigate to="/login" replace />}>
+        <Route path="/" element={session && isAdmin ? <Layout /> : <OrderLoginRedirect />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="analytics" element={<Analytics />} />
@@ -167,6 +168,13 @@ function App() {
       </Routes>
     </Router>
   );
+}
+
+function OrderLoginRedirect({ signedIn = false }: { signedIn?: boolean }) {
+  const { pathname, search } = useLocation();
+  const order = pathname === '/orders' || pathname === '/login' ? linkedOrder(search) : '';
+  const to = signedIn ? (order ? '/orders' : '/dashboard') : '/login';
+  return <Navigate to={order ? `${to}?order=${order}` : to} replace />;
 }
 
 export default App;
