@@ -8,22 +8,22 @@ import { catalogFields, usesBallqishSchema, supabase } from '../lib/supabase';
 import { products as defaultProducts } from '../data/products';
 import { siteOrigin } from '../lib/site';
 import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
-import imgHero from '../assets/Pantofel_heroSection.jpg';
+import imgHero from '../assets/beranda-hero.webp';
 import imgBertali from '../assets/bertali-1280.webp';
 import imgNontali from '../assets/non_tali-1280.webp';
-import imgSol from '../assets/Sollembut.jpg';
-import imgProduksi from '../assets/tahap_produksi.jpg';
-import imgCraft3 from '../assets/Pantofel_3.jpg';
-import imgGrosir from '../assets/grosir2.jpg';
+import imgSol from '../assets/beranda-sol.webp';
+import imgProduksi from '../assets/beranda-produksi.webp';
+import imgAcara from '../assets/beranda-acara.webp';
+import imgGrosir from '../assets/beranda-grosir.webp';
 
 if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
 const whyItems = [
   {
     image: imgSol.src,
-    alt: 'Sol empuk dan anti licin Ballqish',
-    width: 500,
-    height: 650,
+    alt: 'Alur sol anti-licin pantofel Ballqish G70',
+    width: imgSol.width,
+    height: imgSol.height,
     eyebrow: '01 — Nyamanan',
     title: 'Sol empuk & anti-licin',
     text: 'Outsole TPR fleksibel dan insole berpori penyerap tekanan, nyaman dipakai berdiri dan berjalan seharian penuh.',
@@ -31,19 +31,19 @@ const whyItems = [
   },
   {
     image: imgProduksi.src,
-    alt: 'Proses produksi sepatu oleh pengrajin Ballqish',
-    width: 736,
-    height: 1104,
+    alt: 'Pengrajin Ballqish mengerjakan sepatu dengan palu di meja kerja',
+    width: imgProduksi.width,
+    height: imgProduksi.height,
     eyebrow: '02 — Harga',
     title: 'Harga langsung pengrajin',
     text: 'Produksi langsung dari tangan pengrajin Desa Sruni, Sidoarjo, tanpa perantara distributor, harga lebih terjangkau.',
     desktopClass: 'sm:pr-10 lg:pr-14'
   },
   {
-    image: imgCraft3.src,
-    alt: 'Pemakaian di berbagai kesempatan',
-    width: 736,
-    height: 919,
+    image: imgAcara.src,
+    alt: 'Pantofel bertali Ballqish T02 dipakai dengan celana cokelat dan kaus kaki argyle',
+    width: imgAcara.width,
+    height: imgAcara.height,
     eyebrow: '03 — Fleksibel',
     title: 'Fleksibel untuk berbagai acara',
     text: 'Dari ruang kelas, kantor dinas, sidang skripsi, hingga acara keagamaan, satu sepatu untuk semua momen penting.',
@@ -200,7 +200,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             <div class="w-full max-w-[750px] ml-auto aspect-[4/5] md:aspect-[5/7] bg-bone overflow-hidden">
               <img
                 src={imgHero.src}
-                alt="Sepatu pantofel pria hitam"
+                alt="Pantofel bertali Ballqish T02 bersama kemeja putih, dasi kupu-kupu, dan jam tangan"
                 fetchpriority="high"
                 class="w-full h-full object-cover"
               />
@@ -221,7 +221,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
     {/* SECTION 3: TRUST SIGNAL BAR (tanpa garis pemisah, background ivory) */}
     <section class="w-full bg-ivory py-10 px-6 lg:px-10">
-      <div class="max-w-[1400px] mx-auto grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+      <div class="max-w-[1400px] mx-auto grid grid-cols-2 md:grid-cols-3 gap-8 text-center">
 
         <div class="py-2">
           <h3 class="display-font text-[19px] font-normal text-ink">Pengrajin Asli Sidoarjo</h3>
@@ -233,12 +233,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
           <p class="text-[13px] text-ink/60 mt-1.5">Ringan &amp; Mudah Dirawat</p>
         </div>
 
-        <div class="py-2">
-          <h3 class="display-font text-[19px] font-normal text-ink">Garansi Tukar Ukuran</h3>
-          <p class="text-[13px] text-ink/60 mt-1.5">3 Hari Pasca Barang Sampai</p>
-        </div>
-
-        <div class="py-2">
+        <div class="py-2 col-span-2 md:col-span-1">
           <h3 class="display-font text-[19px] font-normal text-ink">Grosir &amp; Custom B2B</h3>
           <p class="text-[13px] text-ink/60 mt-1.5">Seragam Instansi &amp; Reseller</p>
         </div>
@@ -449,8 +444,8 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
         <img
           src={imgGrosir.src}
           alt=""
-          width="736"
-          height="1308"
+          width={imgGrosir.width}
+          height={imgGrosir.height}
           loading="lazy"
           decoding="async"
           class="w-full h-full object-cover"
@@ -463,9 +458,9 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
         <div class="relative hidden lg:block min-h-[620px] bg-ink/30">
           <img
             src={imgGrosir.src}
-            alt="Detail sepatu Ballqish dengan sol merah"
-            width="736"
-            height="1308"
+            alt="Empat model pantofel Ballqish di rak pajangan"
+            width={imgGrosir.width}
+            height={imgGrosir.height}
             loading="lazy"
             decoding="async"
             class="absolute inset-0 w-full h-full object-cover"
@@ -666,16 +661,6 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
             </summary>
             <p class="text-[15px] text-ink/65 font-normal leading-relaxed pb-7 pr-10">
               Sangat nyaman. Semua produk sepatu pantofel Ballqish dilengkapi insole berpori penyerap tekanan serta outsole fleksibel anti-licin, cocok untuk guru, PNS, dan karyawan.
-            </p>
-          </details>
-
-          <details class="group border-t border-line cursor-pointer">
-            <summary class="flex justify-between items-start gap-6 py-6 text-[17px] text-ink list-none transition-colors hover:text-oxblood">
-              Bagaimana jika ukuran sepatu yang saya beli kekecilan atau kebesaran?
-              <span class="shrink-0 text-ink/40 transition-transform duration-300 group-open:rotate-180">↓</span>
-            </summary>
-            <p class="text-[15px] text-ink/65 font-normal leading-relaxed pb-7 pr-10">
-              Kami menyediakan Garansi Tukar Ukuran 3 Hari setelah paket diterima, dengan syarat kondisi sepatu masih mulus dan belum pernah dipakai beraktivitas di luar ruangan.
             </p>
           </details>
 

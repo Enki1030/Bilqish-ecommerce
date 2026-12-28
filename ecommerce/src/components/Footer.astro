@@ -1,6 +1,5 @@
 ---
 import { store, contactChannel } from '../lib/store.mjs';
-const sizeHelp = contactChannel('Halo Admin, saya ingin tanya garansi tukar ukuran');
 const wholesale = contactChannel('Halo Admin, saya ingin konsultasi pesanan grosir');
 ---
 <footer data-theme="editorial" class="bg-ink mt-auto border-t border-line text-ivory">
@@ -42,7 +41,6 @@ const wholesale = contactChannel('Halo Admin, saya ingin konsultasi pesanan gros
         <ul class="space-y-3">
           <li><a href="/#faq" class="text-sm text-ivory hover:text-white transition-colors">Tanya Jawab (FAQ)</a></li>
           <li><a href="/#size-chart" class="text-sm text-ivory hover:text-white transition-colors">Panduan Ukuran Kaki</a></li>
-          <li><a href={sizeHelp.url} target="_blank" rel="noopener noreferrer" class="text-sm text-ivory hover:text-white transition-colors">Garansi Tukar Size</a></li>
           <li><a href={wholesale.url} target="_blank" rel="noopener noreferrer" class="text-sm text-ivory hover:text-white transition-colors">Konsultasi Grosir via {wholesale.label}</a></li>
         </ul>
       </div>
