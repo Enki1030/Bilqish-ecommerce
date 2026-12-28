@@ -1064,3 +1064,7 @@ b, strong {
    border-radius: 13px;
  }
 }
+
+.admin-nav-link, .ledger-icon { position: relative; }
+.admin-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: auto; padding-inline: 5px; border-radius: 10px; background: #be123c; color: #fff; font-size: 12px; font-weight: 700; line-height: 1; }
+.ledger-icon .admin-badge { position: absolute; top: -6px; right: -6px; margin: 0; }

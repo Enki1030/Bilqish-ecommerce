@@ -9,5 +9,6 @@ export const navItems: NavItem[] = [
   { to: '/orders', label: 'Pesanan', icon: 'receipt' },
   { to: '/marketplace', label: 'Marketplace', icon: 'marketplace' },
   { to: '/blog', label: 'Blog & Artikel', shortLabel: 'Blog', icon: 'article' },
+  { to: '/notifications', label: 'Notifikasi', icon: 'bell', secondary: true },
   { to: '/security', label: 'Keamanan', icon: 'shield', secondary: true },
 ];

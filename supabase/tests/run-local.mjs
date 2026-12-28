@@ -48,8 +48,8 @@ try {
     try { await db.exec(await readFile(new URL(name,migrations),'utf8')); }
     catch(error) { throw Error(name + ': ' + error.message); }
   }
-  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,14);
-  console.log('PASS fresh schema contains 14 application tables');
+  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,16);
+  console.log('PASS fresh schema contains 16 application tables');
 
   await query("insert into auth.users values ($1,'buyer@example.test',now()),($2,'other@example.test',now()),($3,'admin@example.test',now())",[buyer,other,admin]);
   await db.exec("insert into public.admin_emails(email) values ('admin@example.test')");
@@ -416,6 +416,83 @@ try {
   assert.equal(await release(),0);
   assert.equal(await available(),18);
   console.log('PASS abandoned payments free stock at 15 or 60 minutes, late payments go to review, paid orders keep stock');
+
+  await role('authenticated',buyer);
+  for (const call of ['refresh_admin_notifications()','mark_admin_notifications_read()',"save_admin_notification_settings(array['a@b.co'],true,'{}')",'request_test_notification()'])
+    await assert.rejects(query('select public.'+call),/Admin required/);
+  await assert.rejects(query('select public.claim_admin_notification_email()'),/permission denied/);
+  assert.deepEqual(await query('select * from public.admin_notifications'),[]);
+  assert.deepEqual(await query('select * from public.admin_notification_settings'),[]);
+  await db.exec('reset role');
+  await query("update public.orders set fulfillment_status='completed',completed_at=now() where fulfillment_status in ('ready','processing') and id<>$1",[paid.id]);
+  await query("update public.orders set fulfillment_status='canceled',payment_status='unpaid' where payment_status='review' and id<>$1",[walkedAway.id]);
+  await query("update public.products set stock=100 where stock_mode='aggregate'");
+  await query('update public.product_size_stocks set stock=100');
+  const active=()=>query('select kind,title,body,link,email_status from public.admin_notifications where resolved_at is null order by id');
+  const refresh=async()=>{ await asAdmin(); await query('select public.refresh_admin_notifications()'); return active(); };
+  const paidCode='#'+paid.id.slice(0,8).toUpperCase(), lateCode='#'+walkedAway.id.slice(0,8).toUpperCase();
+  const first=await refresh();
+  assert.deepEqual(first.map(row=>row.title).sort(),['[Simulasi] Pesanan baru '+paidCode,'[Simulasi] Pesanan '+lateCode+' perlu diperiksa'].sort());
+  assert.equal(first.find(row=>row.kind==='new_order').body,'2 pasang, total Rp 135.000. Sudah dibayar dan siap diproses.');
+  assert.ok(!JSON.stringify(first).includes('Fixture Buyer') && !JSON.stringify(first).includes('Synthetic address'));
+  assert.equal((await refresh()).length,2);
+  await db.exec('reset role');
+  await query("update public.orders set paid_at=now()-interval '25 hours' where id=$1",[paid.id]);
+  await query('update public.products set stock=4 where id=$1',[h]);
+  assert.deepEqual((await refresh()).map(row=>row.kind).sort(),['late_order','low_stock','new_order','order_issue']);
+  await db.exec('reset role');
+  await query('update public.products set stock=0 where id=$1',[h]);
+  assert.deepEqual((await refresh()).filter(row=>row.kind==='low_stock').map(row=>row.title),['Stok habis: Hold test']);
+  await query('select public.mark_admin_notifications_read()');
+  assert.equal((await query('select count(*)::int as n from public.admin_notifications where read_at is null and resolved_at is null'))[0].n,0);
+  console.log('PASS notifications follow orders and stock without duplicates or customer data');
+
+  const settings=(recipients,enabled=true,kinds=['new_order','late_order','order_issue','low_stock'])=>
+    query('select public.save_admin_notification_settings($1,$2,$3)',[recipients,enabled,kinds]);
+  for (const bad of ['bukan-email','a@b','a b@c.co','a@b.co,c@d.co','a@b.co\nBcc: x@y.co']) await assert.rejects(settings([bad]),/tidak valid/);
+  await assert.rejects(settings([]),/Isi alamat email/);
+  await assert.rejects(settings(['a','b','c','d','e','f'].map(x=>x+'@b.co')),/Maksimal 5/);
+  const worker=async(sql,params)=>{ await role('service_role',null); return query(sql,params); };
+  const claimEmail=async()=>(await worker('select public.claim_admin_notification_email() as r'))[0].r;
+  assert.equal(await claimEmail(),null);
+  await asAdmin();
+  await settings([' Admin@Example.test ','admin@example.test']);
+  assert.deepEqual((await query('select recipients,enabled from public.admin_notification_settings'))[0],{recipients:['admin@example.test'],enabled:true});
+  assert.equal((await worker('select public.admin_notification_email_due() as due'))[0].due,true);
+  const one=await claimEmail();
+  assert.deepEqual(one.recipients,['admin@example.test']);
+  assert.equal(one.items.length,4);
+  assert.equal(await claimEmail(),null);
+  await db.exec('reset role');
+  await query("update public.admin_notifications set email_due_at=now()-interval '1 minute' where email_status='sending'");
+  assert.equal((await claimEmail()).batch,one.batch);
+  await worker("select public.finish_admin_notification_email($1,'Kuota tercapai',true)",[one.batch]);
+  assert.equal(await claimEmail(),null);
+  await db.exec('reset role');
+  assert.equal((await query('select last_error from public.admin_notification_settings'))[0].last_error,'Kuota tercapai');
+  await query("update public.admin_notifications set email_due_at=now() where email_status='pending'");
+  const retried=await claimEmail();
+  assert.notEqual(retried.batch,one.batch);
+  await worker('select public.finish_admin_notification_email($1)',[retried.batch]);
+  await db.exec('reset role');
+  assert.deepEqual(await query("select email_status,count(*)::int as n from public.admin_notifications where resolved_at is null group by 1"),[{email_status:'sent',n:4}]);
+  await query('update public.products set stock=50 where id=$1',[h]);
+  assert.equal((await refresh()).filter(row=>row.kind==='low_stock').length,0);
+  await db.exec('reset role');
+  await query('update public.products set stock=0 where id=$1',[h]);
+  await refresh();
+  const again=await claimEmail();
+  assert.deepEqual(again.items.map(item=>item.title),['Stok habis: Hold test']);
+  await worker('select public.finish_admin_notification_email($1)',[again.batch]);
+  await asAdmin();
+  await settings(['admin@example.test'],false);
+  await query('select public.request_test_notification()');
+  await query('select public.request_test_notification()');
+  const test=await claimEmail();
+  assert.deepEqual(test.items.map(item=>item.kind),['test']);
+  await worker('select public.finish_admin_notification_email($1)',[test.batch]);
+  assert.equal((await worker('select public.admin_notification_email_due() as due'))[0].due,false);
+  console.log('PASS email settings, digest claims, crash-safe batches, retries, repeat alerts and test email');
 } finally {
   await db.close();
 }

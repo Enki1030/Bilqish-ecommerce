@@ -63,6 +63,7 @@ Admin dashboard mencakup:
 - Create, read, update, delete (CRUD) produk, stok, harga pokok penjualan (HPP), berat, status, search engine optimization (SEO), B2B, opsi insole dan outsole, serta upload gambar.
 - Pengelolaan pesanan dan status pengiriman.
 - Editor artikel dengan Tiptap.
+- Notifikasi pesanan dan stok di dashboard serta lewat email.
 - Layout admin yang menyesuaikan layar ponsel.
 
 ## Teknologi yang dipakai
@@ -339,6 +340,32 @@ Katalog langsung menampilkan stok itu sebagai tersedia, dan checkout berikutnya 
 
 Pembayaran yang datang setelah stok dilepas masuk **Terkendala** untuk diperiksa. Pesanan Sandbox ditandai sebagai simulasi. Pesanan yang lunas tetap mengurangi stok dan masuk laporan setelah selesai, sesuai alur demo.
 
+### Notifikasi admin lewat email
+
+Menu **Notifikasi** menampilkan pesanan baru, pesanan yang menunggu lebih dari 24 jam, pesanan bermasalah, dan stok menipis atau habis. Halaman ini berfungsi segera setelah migrasi `20261228000200_admin_notifications.sql` dijalankan. Pengiriman email memerlukan langkah berikut, cukup sekali:
+
+1. Buat akun gratis di [resend.com](https://resend.com) **memakai alamat email yang akan menerima notifikasi**, lalu buat API key dengan izin mengirim. Tanpa domain terverifikasi, Resend hanya mau mengirim ke alamat pemilik akun itu. Untuk penerima lain, verifikasi `ballqish.com` di Resend dan isi `ADMIN_NOTIFICATION_FROM`.
+2. Buat rahasia acak minimal 32 karakter.
+3. Pasang fungsi dan rahasianya dari root repositori:
+
+   ```powershell
+   supabase secrets set RESEND_API_KEY=isi_api_key ADMIN_NOTIFICATION_SECRET=isi_rahasia --project-ref iajpmjeqgxouqltqrwgp
+   supabase functions deploy admin-notifications --no-verify-jwt --project-ref iajpmjeqgxouqltqrwgp
+   ```
+
+4. Di SQL Editor, simpan rahasia yang sama: `select vault.create_secret('isi_rahasia','ballqish_admin_notification');`
+5. Jalankan `supabase/production/enable_admin_notification_cron.sql`.
+6. Buka admin, menu **Notifikasi**, isi alamat email, aktifkan, lalu pilih **Simpan dan kirim email percobaan**.
+
+| Rahasia Edge Function | Isi |
+|---|---|
+| `RESEND_API_KEY` | API key Resend |
+| `ADMIN_NOTIFICATION_SECRET` | Sama dengan `ballqish_admin_notification` di Vault |
+| `ADMIN_NOTIFICATION_FROM` | Opsional, misalnya `Ballqish <notifikasi@ballqish.com>` setelah domain terverifikasi |
+| `ADMIN_URL` | Opsional, alamat dashboard. Bawaannya `https://ballqish-admin.pages.dev` |
+
+Jadwal berjalan tiap 5 menit dan menggabungkan notifikasi yang berdekatan menjadi satu email. Isi email tidak memuat nama, telepon, atau alamat pelanggan. Pesanan Sandbox diberi tanda `[Simulasi]`. Bila pengiriman gagal, alasannya tampil di menu Notifikasi dan email dicoba lagi sampai enam kali.
+
 ### Pembayaran
 
 Checkout demo memakai Midtrans Sandbox untuk simulasi QRIS dan RajaOngkir untuk tarif J&T. Pembayaran live belum diaktifkan. Lihat bagian demo lokal untuk konfigurasi dan cara uji.
@@ -349,7 +376,7 @@ Modul pengrajin dan bahan tidak menjadi bagian dari skema Ballqish yang baru.
 
 ### Pengujian
 
-Jalankan build kedua aplikasi dan lint admin. Uji toko menggunakan `node --test scripts/input-validation.test.mjs scripts/midtrans-webhook.test.mjs scripts/shipping.test.mjs scripts/store.test.mjs` dari folder `ecommerce`. Untuk uji database lokal, jalankan `node supabase/tests/run-local.mjs` dari root setelah mengisi `BALLQISH_PGLITE_MODULE` dengan lokasi modul PGlite lokal. Verifikasi integrasi pembayaran pada Sandbox.
+Jalankan build kedua aplikasi dan lint admin. Uji toko menggunakan `node --test scripts/input-validation.test.mjs scripts/midtrans-webhook.test.mjs scripts/shipping.test.mjs scripts/store.test.mjs scripts/admin-notification-email.test.mjs` dari folder `ecommerce`. Untuk uji database lokal, jalankan `node supabase/tests/run-local.mjs` dari root setelah mengisi `BALLQISH_PGLITE_MODULE` dengan lokasi modul PGlite lokal. Verifikasi integrasi pembayaran pada Sandbox.
 
 ## Kontribusi
 

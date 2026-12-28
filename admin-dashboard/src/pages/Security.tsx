@@ -8,10 +8,12 @@ type LogEntry = { id: number; created_at: string; actor_email: string | null; ac
 const pageSize = 50;
 const actions = { insert: 'Menambah', update: 'Mengubah', delete: 'Menghapus' };
 const entities: Record<string, string> = { products: 'produk', product_size_stocks: 'stok ukuran', sole_options: 'pilihan sol',
-  articles: 'artikel', orders: 'pesanan', admin_emails: 'akses admin' };
+  articles: 'artikel', orders: 'pesanan', admin_emails: 'akses admin',
+  admin_notification_settings: 'pengaturan notifikasi' };
 const fields: Record<string, string> = { price: 'Harga', cost_price: 'HPP', stock: 'Stok', status: 'Status', name: 'Nama', title: 'Judul',
   description: 'Deskripsi', content: 'Isi artikel', image_url: 'Foto utama', gallery_urls: 'Galeri', min_stock: 'Batas stok menipis',
-  fulfillment_status: 'Tahap pesanan', payment_status: 'Pembayaran', tracking_number: 'Resi' };
+  fulfillment_status: 'Tahap pesanan', payment_status: 'Pembayaran', tracking_number: 'Resi',
+  recipients: 'Penerima email', enabled: 'Email aktif', kinds: 'Jenis email' };
 const show = (value: unknown) => value === null || value === undefined || value === '' ? 'kosong'
   : (typeof value === 'object' ? JSON.stringify(value) : String(value)).slice(0, 80);
 
@@ -71,9 +73,9 @@ function TwoStep() {
         <p className="text-sm">Pindai kode ini dengan Google Authenticator atau aplikasi sejenis, lalu masukkan 6 angka yang muncul.</p>
         <img src={setup.qr} alt="Kode QR untuk aplikasi autentikator" width={180} height={180} className="bg-white" />
         <p className="text-sm">Tidak bisa memindai? Ketik kode ini: <code className="break-all">{setup.secret}</code></p>
-        <label className="block text-sm font-semibold">Kode 6 angka
+        <label className="grid gap-1 text-sm font-semibold">Kode 6 angka
           <input required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ''))} inputMode="numeric"
-            autoComplete="one-time-code" pattern="\d{6}" maxLength={6} className="mt-2 block w-40 rounded-lg border border-gray-300 px-3 py-2 text-base" />
+            autoComplete="one-time-code" pattern="\d{6}" maxLength={6} className="owner-control w-40" />
         </label>
         <button type="submit" className="owner-control owner-control-primary" disabled={busy || code.length !== 6}>Aktifkan</button>
       </form>}
