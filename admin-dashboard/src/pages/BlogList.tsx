@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Edit3, ExternalLink, Eye, FileText, MoreHorizontal, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { OwnerDialog } from '../components/OwnerDialog';
 import { supabase } from '../lib/supabase';
+import { articleUrl } from '../lib/storefront';
 import { previewBlogMedia, usePrivateBlogMedia } from '../lib/stagingBlogMedia';
 
 interface Article {
@@ -15,9 +16,9 @@ interface Article {
   author_name: string;
   status: 'Draft' | 'Published';
   read_time_minutes: number;
-  views_count: number;
+  views: number;
   cover_image: string;
-  published_at: string;
+  published_at: string | null;
   created_at: string;
 }
 
@@ -32,8 +33,8 @@ const defaultFilters = { category: 'all', sort: 'newest' as keyof typeof sortLab
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'Asia/Jakarta' });
 const number = new Intl.NumberFormat('id-ID');
 
-function displayDate(value: string) {
-  const date = new Date(value);
+function displayDate(value: string | null) {
+  const date = new Date(value ?? '');
   return value && Number.isFinite(date.getTime()) ? dateFormatter.format(date) : '—';
 }
 
@@ -74,9 +75,18 @@ export default function BlogList() {
   const fetchArticles = async () => {
     setLoading(true);
     setFailed(false);
-    const { data, error } = await supabase.from('articles').select('*').order('created_at', { ascending: false });
-    if (error) setFailed(true);
-    else setArticles(data ?? []);
+    const [articleResult, viewResult] = await Promise.all([
+      supabase.from('articles').select('id,title,slug,category,author_name,status,read_time_minutes,cover_image,published_at,created_at'),
+      supabase.from('article_view_totals').select('article_id,total'),
+    ]);
+    if (articleResult.error) setFailed(true);
+    else {
+      // Jumlah pembaca bersifat tambahan. Daftar artikel tetap tampil walau angkanya gagal dimuat.
+      const views = new Map((viewResult.data ?? []).map(row => [row.article_id, Number(row.total)]));
+      const date = (article: Article) => Date.parse(article.published_at ?? article.created_at);
+      setArticles((articleResult.data as Article[]).map(article => ({ ...article, views: views.get(article.id) ?? 0 }))
+        .sort((a, b) => date(b) - date(a) || a.title.localeCompare(b.title, 'id')));
+    }
     setLoading(false);
   };
 
@@ -100,7 +110,7 @@ export default function BlogList() {
     setActionError('');
     const { error } = await supabase.from('articles').update({ status: nextStatus, updated_at: new Date().toISOString() }).eq('id', article.id);
     if (error) setActionError('Status artikel gagal diubah. Coba lagi.');
-    else setArticles(previous => previous.map(item => item.id === article.id ? { ...item, status: nextStatus } : item));
+    else await fetchArticles();
     setActionArticle(null);
     setPending(false);
   };
@@ -111,7 +121,7 @@ export default function BlogList() {
     && (filters.category === 'all' || filters.category === article.category));
   const filtered = matches.filter(article => selectedStatus === 'all' || selectedStatus === article.status);
   if (filters.sort === 'oldest') filtered.reverse();
-  if (filters.sort === 'views') filtered.sort((a, b) => (b.views_count ?? 0) - (a.views_count ?? 0));
+  if (filters.sort === 'views') filtered.sort((a, b) => b.views - a.views);
   const categoryOptions = [...new Set([...categories, ...articles.map(article => article.category).filter(Boolean)])];
   const resetFilters = () => { setSearch(''); setFilters(defaultFilters); setSelectedStatus('all'); };
   const categorySelect = (values: typeof defaultFilters, update: (values: typeof defaultFilters) => void) =>
@@ -173,11 +183,11 @@ export default function BlogList() {
                 <td className="blog-index-status"><span className="owner-status" data-tone={article.status === 'Published' ? 'green' : 'amber'}>{article.status === 'Published' ? 'Terbit' : 'Draf'}</span>
                   <span className="blog-mobile-timing">{article.published_at && displayDate(article.published_at) + " · "}{number.format(article.read_time_minutes || 3)} menit baca</span>
                 </td>
-                <td className="blog-index-views">{number.format(article.views_count || 0)}<span className="blog-mobile-meta"> pembaca</span></td>
+                <td className="blog-index-views">{number.format(article.views)}<span className="blog-mobile-meta"> pembaca</span></td>
                 <td className="blog-index-date">{displayDate(article.published_at)}</td>
                 <td className="blog-index-actions"><div className="owner-list-actions">
                   {article.status === "Published" && <a className="owner-control owner-icon-control blog-wide-action" aria-label={"Lihat " + article.title + " di toko"}
-                    href={"https://ballqish-ecommerce.pages.dev/blog/" + article.slug} target="_blank" rel="noopener noreferrer"><Eye size={15} /></a>}
+                    href={articleUrl(article.slug)} target="_blank" rel="noopener noreferrer"><Eye size={15} /></a>}
                   <Link className="owner-control owner-icon-control blog-wide-action" to={'/blog/edit/' + article.id} aria-label={'Edit ' + article.title}><Edit3 size={15} /></Link>
                   <button type="button" className="owner-control owner-icon-control" aria-label={'Aksi ' + article.title} onClick={() => setActionArticle(article)}><MoreHorizontal size={18} /></button>
                 </div></td>
@@ -202,7 +212,7 @@ export default function BlogList() {
       {actionArticle && <OwnerDialog title="Aksi artikel" onClose={() => setActionArticle(null)}>
         <div className="owner-dialog-menu">
           <button type="button" className="owner-control" onClick={() => navigate('/blog/edit/' + actionArticle.id)}><Edit3 size={16} />Edit artikel</button>
-          {actionArticle.status === 'Published' && <a className="owner-control" target="_blank" rel="noopener noreferrer" href={'https://ballqish-ecommerce.pages.dev/blog/' + actionArticle.slug}><ExternalLink size={16} />Lihat di toko</a>}
+          {actionArticle.status === 'Published' && <a className="owner-control" target="_blank" rel="noopener noreferrer" href={articleUrl(actionArticle.slug)}><ExternalLink size={16} />Lihat di toko</a>}
           <button type="button" className="owner-control" disabled={pending} onClick={() => void toggleStatus(actionArticle)}>
             {actionArticle.status === 'Published' ? 'Jadikan draf' : 'Terbitkan artikel'}
           </button>

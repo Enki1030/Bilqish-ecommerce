@@ -48,8 +48,8 @@ try {
     try { await db.exec(await readFile(new URL(name,migrations),'utf8')); }
     catch(error) { throw Error(name + ': ' + error.message); }
   }
-  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,16);
-  console.log('PASS fresh schema contains 16 application tables');
+  assert.equal((await query("select count(*)::int as n from pg_tables where schemaname='public'"))[0].n,17);
+  console.log('PASS fresh schema contains 17 application tables');
 
   await query("insert into auth.users values ($1,'buyer@example.test',now()),($2,'other@example.test',now()),($3,'admin@example.test',now())",[buyer,other,admin]);
   await db.exec("insert into public.admin_emails(email) values ('admin@example.test')");
@@ -493,6 +493,18 @@ try {
   await worker('select public.finish_admin_notification_email($1)',[test.batch]);
   assert.equal((await worker('select public.admin_notification_email_due() as due'))[0].due,false);
   console.log('PASS email settings, digest claims, crash-safe batches, retries, repeat alerts and test email');
+
+  await role('anon');
+  for (let i=0;i<3;i++) await query("select public.record_article_view('public')");
+  await query("select public.record_article_view('draft')");
+  await query("select public.record_article_view('tidak-ada')");
+  await assert.rejects(query('select * from public.article_daily_views'),/permission denied/);
+  await role('authenticated',buyer);
+  assert.deepEqual(await query('select * from public.article_view_totals'),[]);
+  await asAdmin();
+  assert.deepEqual(await query('select a.slug,v.total::int,v.last_30_days::int from public.article_view_totals v join public.articles a on a.id=v.article_id'),
+    [{slug:'public',total:3,last_30_days:3}]);
+  console.log('PASS article views count published articles only and stay private to admins');
 } finally {
   await db.close();
 }

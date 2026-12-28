@@ -3,24 +3,35 @@ import Layout from '../../layouts/Layout.astro';
 import Footer from '../../components/Footer.astro';
 import { supabase } from '../../lib/supabase';
 import { articleImageUrl, storefrontPath } from '../../lib/sanitizeArticle';
+import { breadcrumbs } from '../../lib/catalog';
+import { siteOrigin } from '../../lib/site';
 
 // Fetch published articles
 const { data: rawArticles } = await supabase
   .from('articles')
-  .select('slug, title, cover_image, category')
+  .select('slug, title, excerpt, cover_image, category')
   .eq('status', 'Published')
-  .order('published_at', { ascending: false });
+  .order('published_at', { ascending: false })
+  .order('id');
 
-const articles = (rawArticles || []).map(article => ({ ...article, cover_image: articleImageUrl(article.cover_image) }));
+const articles = (rawArticles || []).map(article => ({ ...article, cover_image: articleImageUrl(article.cover_image),
+  searchText: [article.title, article.excerpt, article.category].filter(Boolean).join(' ').toLowerCase() }));
 // 3 artikel teratas ditampilkan lebih besar, sisanya jadi kumpulan kartu kecil.
 const featuredArticles = articles.slice(0, 3);
 const restArticles = articles.slice(3);
 
-const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes'];
+// Tab hanya untuk kategori yang sudah berisi artikel.
+const categories = ['Semua', ...['Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren', 'Grosir & Usaha', 'Behind the Scenes']
+  .filter(category => articles.some(article => article.category === category))];
+const pageSize = 12;
+const jsonLd = [breadcrumbs(siteOrigin, [{ name: 'Blog', path: '/blog' }]), {
+  '@context': 'https://schema.org', '@type': 'ItemList', name: 'Blog Ballqish',
+  itemListElement: articles.map((article, index) => ({ '@type': 'ListItem', position: index + 1, url: siteOrigin + storefrontPath('blog', article.slug) })),
+}];
 ---
 
-<Layout title="Jurnal & Edukasi Sepatu Pantofel - Ballqish" description="Koleksi artikel, tips merawat sepatu pantofel kulit sintetis, panduan gaya, dan kisah di balik dedikasi pengrajin sepatu lokal Ballqish.">
-<div data-theme="editorial" theme-ui class="bg-ivory min-h-screen py-14 md:py-20">
+<Layout title="Jurnal & Edukasi Sepatu Pantofel - Ballqish" description="Koleksi artikel, tips merawat sepatu pantofel kulit sintetis, panduan gaya, dan kisah di balik dedikasi pengrajin sepatu lokal Ballqish." jsonLd={jsonLd}>
+<main data-theme="editorial" theme-ui class="bg-ivory min-h-screen py-14 md:py-20">
     <div class="max-w-[1400px] mx-auto px-6 md:px-10">
 
       {/* Jalur kembali ke beranda — di ujung kiri */}
@@ -31,7 +42,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
       {/* Page Header */}
       <div class="mb-12">
         <span class="block text-[10px] uppercase tracking-[0.4em] text-brass mb-5">Jurnal &amp; Cerita</span>
-        <h1 class="text-5xl md:text-6xl font-normal text-ink leading-[1.15]">Edukasi &amp; Cerita Dibalik Sepatu Berkualitas</h1>
+        <h1 class="text-5xl md:text-6xl font-normal text-ink leading-[1.15]">Edukasi &amp; Cerita di Balik Sepatu Berkualitas</h1>
         <p class="text-base text-ink/65 mt-6 max-w-2xl leading-relaxed">
           Temukan panduan merawat sepatu pantofel, inspirasi gaya harian, dan dedikasi tangan-tangan terampil pengrajin lokal.
         </p>
@@ -40,7 +51,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
       {/* Search & Category Filters */}
       <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 pb-6 mb-12 border-b border-line">
         {/* Category Tabs */}
-        <div class="flex items-center gap-8 overflow-x-auto no-scrollbar w-full lg:w-auto" id="category-tabs">
+        <div class="flex items-center gap-8 overflow-x-auto no-scrollbar w-full lg:w-auto" id="category-tabs" role="group" aria-label="Kategori artikel">
           {categories.map((cat, idx) => (
             <button
               type="button"
@@ -48,6 +59,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
                 idx === 0 ? 'bg-[#5c1616] text-white shadow-xs' : 'bg-white text-gray-700 hover:bg-gray-100 border border-gray-200'
               }`}
               data-category={cat}
+              aria-pressed={idx === 0 ? 'true' : 'false'}
             >
               {cat}
             </button>
@@ -60,10 +72,11 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
             <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
           </div>
           <input
-            type="text"
+            type="search"
             id="article-search"
+            aria-label="Cari artikel"
             class="w-full bg-white border border-ink/25 pl-12 pr-4 py-3.5 text-[15px] text-ink placeholder:text-ink/40 font-body focus:outline-none focus:border-ink transition-colors"
-            placeholder="Cari judul artikel..."
+            placeholder="Cari artikel..."
           />
         </div>
       </div>
@@ -75,7 +88,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
             href={storefrontPath('blog', article.slug)}
             class="article-item article-cover-card group"
             data-category={article.category}
-            data-title={article.title.toLowerCase()}
+            data-search={article.searchText}
           >
             {article.cover_image && (
               <img src={article.cover_image} alt={article.title} class="absolute inset-0 size-full object-cover" />
@@ -98,7 +111,7 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
 
       {/* ============ ARTIKEL LAINNYA — kartu kecil ============ */}
       {restArticles.length > 0 && (
-        <div>
+        <div id="more-articles">
           <div class="flex items-end gap-8 mb-12">
             <div class="shrink-0">
               <span class="block text-[10px] uppercase tracking-[0.4em] text-brass mb-4">Terus Baca</span>
@@ -108,12 +121,12 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
           </div>
 
           <div id="articles-grid" class="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
-            {restArticles.map((article) => (
+            {restArticles.map((article, index) => (
               <a
                 href={storefrontPath('blog', article.slug)}
-                class="article-item article-cover-card group"
+                class:list={['article-item article-cover-card group', index >= pageSize && 'hidden']}
                 data-category={article.category}
-                data-title={article.title.toLowerCase()}
+                data-search={article.searchText}
               >
                 {article.cover_image && (
                   <img src={article.cover_image} alt={article.title} loading="lazy" decoding="async" class="absolute inset-0 size-full object-cover" />
@@ -133,11 +146,14 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
               </a>
             ))}
           </div>
+          <div class="mt-12 text-center">
+            <button type="button" id="show-more" data-page-size={pageSize} class:list={['items-center justify-center px-8 py-4 text-center text-[11px] uppercase tracking-[0.3em] transition-colors duration-300 border border-ink text-ink hover:bg-ink hover:text-ivory cursor-pointer', restArticles.length > pageSize ? 'inline-flex' : 'hidden']}>Lihat Artikel Lainnya</button>
+          </div>
         </div>
       )}
 
       {/* No Articles Empty State */}
-      <div id="no-articles-state" class="hidden text-center py-20 space-y-3">
+      <div id="no-articles-state" role="status" class="hidden text-center py-20 space-y-3">
         <div class="w-12 h-12 rounded-full bg-bone text-oxblood flex items-center justify-center mx-auto">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
         </div>
@@ -160,66 +176,65 @@ const categories = ['Semua', 'Tips & Perawatan', 'Kisah Pengrajin', 'Gaya & Tren
       </div>
 
     </div>
-  </div>
+  </main>
 
   <Footer />
 
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      let activeCategory = 'Semua';
-      let searchQuery = '';
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('.category-tab-btn')];
+    const searchInput = document.getElementById('article-search') as HTMLInputElement;
+    const featured = document.getElementById('featured-article-card');
+    const more = document.getElementById('more-articles');
+    const showMore = document.getElementById('show-more');
+    const empty = document.getElementById('no-articles-state');
+    const pageSize = Number(showMore?.dataset.pageSize) || 12;
+    let limit = pageSize;
+    let category = 'Semua';
 
-      const categoryButtons = document.querySelectorAll('.category-tab-btn');
-      const searchInput = document.getElementById('article-search') as HTMLInputElement;
-      const articleItems = document.querySelectorAll('.article-item');
-      const noArticles = document.getElementById('no-articles-state');
-
-      function filterArticles() {
-        let visibleCount = 0;
-
-        articleItems.forEach((item: any) => {
-          const category = item.dataset.category || '';
-          const title = item.dataset.title || '';
-
-          const matchesCategory = activeCategory === 'Semua' || category === activeCategory;
-          const matchesSearch = !searchQuery || title.includes(searchQuery);
-
-          if (matchesCategory && matchesSearch) {
-            item.classList.remove('hidden');
-            visibleCount++;
-          } else {
-            item.classList.add('hidden');
-          }
+    function render() {
+      const words = searchInput.value.trim().toLowerCase().split(/\s+/);
+      const show = (container: HTMLElement | null, maximum: number) => {
+        let matches = 0;
+        container?.querySelectorAll<HTMLElement>('.article-item').forEach(item => {
+          const match = (category === 'Semua' || item.dataset.category === category)
+            && words.every(word => item.dataset.search?.includes(word));
+          if (match) matches++;
+          item.classList.toggle('hidden', !match || matches > maximum);
         });
+        container?.classList.toggle('hidden', matches === 0);
+        return matches;
+      };
+      const top = show(featured, Infinity);
+      const rest = show(more, limit);
+      showMore?.classList.toggle('hidden', rest <= limit);
+      showMore?.classList.toggle('inline-flex', rest > limit);
+      empty?.classList.toggle('hidden', top + rest > 0);
+    }
 
-        if (noArticles) {
-          if (visibleCount === 0) {
-            noArticles.classList.remove('hidden');
-          } else {
-            noArticles.classList.add('hidden');
-          }
-        }
-      }
-
-      categoryButtons.forEach(btn => {
-        btn.addEventListener('click', (e: any) => {
-          categoryButtons.forEach(b => {
-            b.classList.remove('bg-[#5c1616]', 'text-white', 'shadow-xs');
-            b.classList.add('bg-white', 'text-gray-700', 'border', 'border-gray-200');
-          });
-
-          e.currentTarget.classList.add('bg-[#5c1616]', 'text-white', 'shadow-xs');
-          e.currentTarget.classList.remove('bg-white', 'text-gray-700', 'border', 'border-gray-200');
-
-          activeCategory = e.currentTarget.dataset.category;
-          filterArticles();
-        });
+    function choose(next: string) {
+      category = buttons.some(button => button.dataset.category === next) ? next : 'Semua';
+      limit = pageSize;
+      buttons.forEach(button => {
+        const active = button.dataset.category === category;
+        for (const name of ['bg-[#5c1616]', 'text-white', 'shadow-xs']) button.classList.toggle(name, active);
+        for (const name of ['bg-white', 'text-gray-700', 'border', 'border-gray-200']) button.classList.toggle(name, !active);
+        button.setAttribute('aria-pressed', String(active));
       });
+      const url = new URL(location.href);
+      if (category === 'Semua') url.searchParams.delete('kategori');
+      else url.searchParams.set('kategori', category);
+      history.replaceState(history.state, '', url);
+      render();
+    }
 
-      searchInput?.addEventListener('input', () => {
-        searchQuery = searchInput.value.trim().toLowerCase();
-        filterArticles();
-      });
+    buttons.forEach(button => button.addEventListener('click', () => choose(button.dataset.category ?? 'Semua')));
+    searchInput.addEventListener('input', () => { limit = pageSize; render(); });
+    showMore?.addEventListener('click', () => {
+      const firstNew = limit;
+      limit += pageSize;
+      render();
+      more?.querySelectorAll<HTMLElement>('.article-item:not(.hidden)')[firstNew]?.focus({ preventScroll: true });
     });
+    choose(new URLSearchParams(location.search).get('kategori') ?? 'Semua');
   </script>
 </Layout>

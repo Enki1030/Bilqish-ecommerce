@@ -58,7 +58,7 @@ let latestArticles = [];
 try {
   const [prodRes, artRes] = await Promise.all([
     supabase.from('products').select(usesBallqishSchema ? catalogFields : '*').order('created_at', { ascending: false }),
-    supabase.from('articles').select('id, title, slug, excerpt, cover_image, created_at').order('created_at', { ascending: false }).limit(3)
+    supabase.from('articles').select('id, title, slug, excerpt, cover_image, published_at').eq('status', 'Published').order('published_at', { ascending: false }).order('id').limit(3)
   ]);
 
   if (prodRes.error) {
@@ -100,7 +100,7 @@ const fallbackArticles = [
     slug: 'cara-memilih-sepatu-pantofel-nyaman',
     excerpt: 'Panduan lengkap memilih sol dan insole empuk agar kaki tidak pegal saat dipakai bertugas sepanjang hari.',
     cover_image: 'https://images.unsplash.com/photo-1614252209825-96144e1c25fc?q=80&w=600&auto=format&fit=crop',
-    created_at: new Date().toISOString()
+    published_at: new Date().toISOString()
   },
   {
     id: '2',
@@ -108,7 +108,7 @@ const fallbackArticles = [
     slug: 'perbedaan-pantofel-tali-vs-tanpa-tali',
     excerpt: 'Ketahui kelebihan dan use-case masing-masing model agar sesuai dengan etika busana instansi dan acara Anda.',
     cover_image: 'https://images.unsplash.com/photo-1549298916-b41d501d3772?q=80&w=600&auto=format&fit=crop',
-    created_at: new Date().toISOString()
+    published_at: new Date().toISOString()
   },
   {
     id: '3',
@@ -116,7 +116,7 @@ const fallbackArticles = [
     slug: 'tips-merawat-sepatu-pantofel-kulit-pu',
     excerpt: 'Langkah praktis pembersihan harian tanpa merusak permukaan sepatu buatan pengrajin Sidoarjo.',
     cover_image: 'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?q=80&w=600&auto=format&fit=crop',
-    created_at: new Date().toISOString()
+    published_at: new Date().toISOString()
   }
 ];
 
@@ -612,7 +612,7 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
 
               <div class="article-cover-caption p-6">
                 <span class="block text-[10px] uppercase tracking-[0.25em] text-ivory/85 mb-3">
-                  {new Date(article.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  {new Date(article.published_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' })}
                 </span>
                 <h3 class="display-font text-[22px] md:text-[24px] font-normal text-ivory leading-snug line-clamp-2">
                   {article.title}

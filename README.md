@@ -366,6 +366,10 @@ Menu **Notifikasi** menampilkan pesanan baru, pesanan yang menunggu lebih dari 2
 
 Jadwal berjalan tiap 5 menit dan menggabungkan notifikasi yang berdekatan menjadi satu email. Isi email tidak memuat nama, telepon, atau alamat pelanggan. Pesanan Sandbox diberi tanda `[Simulasi]`. Bila pengiriman gagal, alasannya tampil di menu Notifikasi dan email dicoba lagi sampai enam kali.
 
+### Jumlah pembaca artikel
+
+Migrasi `20261228000300_article_views.sql` mencatat jumlah pembaca per hari tanpa data pengunjung. Satu artikel dihitung sekali per sesi browser. Angkanya tampil di admin, menu **Blog & Artikel**.
+
 ### Pembayaran
 
 Checkout demo memakai Midtrans Sandbox untuk simulasi QRIS dan RajaOngkir untuk tarif J&T. Pembayaran live belum diaktifkan. Lihat bagian demo lokal untuk konfigurasi dan cara uji.
