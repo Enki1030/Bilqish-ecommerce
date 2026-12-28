@@ -113,11 +113,16 @@ function EmailSettings() {
   const running = settings.last_checked_at !== null && Date.now() - new Date(settings.last_checked_at).getTime() < 20 * 60_000;
 
   async function save(current: NotificationSettings) {
-    const { error } = await supabase.rpc('save_admin_notification_settings', {
+    const { error, status } = await supabase.rpc('save_admin_notification_settings', {
       new_recipients: recipients.split(/[\s,;]+/).filter(Boolean), new_enabled: current.enabled, new_kinds: current.kinds,
     });
     if (!error) return true;
-    void feedback.alert(error.code === '22023' ? error.message + '.' : 'Pengaturan belum tersimpan. Periksa koneksi, lalu coba lagi.', 'Pengaturan belum tersimpan');
+    const message = error.code === '22023' ? error.message + '.'
+      : status === 401 || status === 403 ? 'Sesi admin perlu diperbarui. Masuk kembali, lalu coba simpan.'
+      : status === 0 ? 'Koneksi ke server terputus. Coba simpan lagi setelah tersambung.'
+      : error.code ? `Server menolak perubahan pengaturan (kode ${error.code}).`
+      : 'Pengaturan belum bisa disimpan. Coba lagi.';
+    void feedback.alert(message, 'Pengaturan belum tersimpan');
     return false;
   }
 
