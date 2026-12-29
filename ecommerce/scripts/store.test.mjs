@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { relatedArticles } from '../src/lib/relatedArticles.mjs';
+import { storefrontGoogleTag } from '../src/lib/analytics.mjs';
 import { httpsRedirect, securityHeaders } from '../src/lib/server/security.mjs';
 import { contactChannel, marketplaceProductLink, whatsappUrl } from '../src/lib/store.mjs';
 
@@ -39,6 +40,21 @@ test('rendered pages enforce the content policy except while checkout loads Snap
   assert.equal(securityHeaders('/checkout')['Content-Security-Policy'], undefined);
   assert.ok(securityHeaders('/checkout')['Content-Security-Policy-Report-Only']);
   assert.equal(securityHeaders('/')['X-Frame-Options'], 'DENY');
+});
+
+test('the Google container is scoped to public pages on the production storefront', () => {
+  for (const path of ['/', '/blog/artikel', '/product/item', '/koleksi/bertali', '/grosir']) {
+    const tag = storefrontGoogleTag(new URL(path, site));
+    assert.equal(tag, 'GTM-KB4S42FJ');
+    const policy = securityHeaders(path, Boolean(tag))['Content-Security-Policy'];
+    assert.match(policy, /script-src [^;]*www\.googletagmanager\.com/);
+    assert.match(policy, /connect-src [^;]*google-analytics\.com/);
+  }
+  for (const outside of ['/login', '/checkout', '/api/checkout', '/?code=oauth-return']) {
+    assert.equal(storefrontGoogleTag(new URL(outside, site)), null);
+  }
+  assert.equal(storefrontGoogleTag(new URL('https://ballqish-ecommerce.pages.dev/')), null);
+  assert.doesNotMatch(securityHeaders('/login')['Content-Security-Policy'], /googletagmanager\.com/);
 });
 
 test('contact falls back to Instagram until a valid WhatsApp number is configured', () => {

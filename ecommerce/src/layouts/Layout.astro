@@ -4,6 +4,7 @@ import Toast from '../components/Toast.astro';
 import ConfirmDialog from '../components/ConfirmDialog.astro';
 import { siteOrigin } from '../lib/site';
 import { store } from '../lib/store.mjs';
+import { storefrontGoogleTag } from '../lib/analytics.mjs';
 
 interface Props {
 	title: string;
@@ -18,6 +19,7 @@ interface Props {
 const { title, description = store.description, image, type = 'website', noindex = false, preloadImage, jsonLd } = Astro.props;
 const canonical = siteOrigin + (Astro.url.pathname.replace(/\/$/, '') || '/');
 const shareImage = new URL(image || '/og-ballqish.jpg', siteOrigin).href;
+const googleTag = storefrontGoogleTag(Astro.url);
 ---
 
 <!doctype html>
@@ -26,6 +28,22 @@ const shareImage = new URL(image || '/og-ballqish.jpg', siteOrigin).href;
 		<meta charset="UTF-8" />
 		<meta name="description" content={description} />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		{googleTag && (
+			<script is:inline define:vars={{ googleTag }}>
+				(() => {
+					if (location.hash) return;
+					const previous = document.referrer ? new URL(document.referrer) : null;
+					if (previous?.origin === location.origin && previous.search) return;
+
+					window.dataLayer = window.dataLayer || [];
+					window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+					const script = document.createElement('script');
+					script.async = true;
+					script.src = 'https://www.googletagmanager.com/gtm.js?id=' + googleTag;
+					document.head.appendChild(script);
+				})();
+			</script>
+		)}
 
 		{/* Font Ballqish — dimuat di <head> agar Playfair Display/Manrope/Inter
 		    benar-benar terpakai (jika via @import di CSS, font sering gagal

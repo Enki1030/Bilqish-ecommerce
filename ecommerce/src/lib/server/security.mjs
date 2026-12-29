@@ -10,13 +10,20 @@ const policy = [
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: https:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org https://ipwhois.app https://cloudflareinsights.com",
-].join('; ');
+];
 
-export function securityHeaders(pathname) {
+export function securityHeaders(pathname, analyticsEnabled = false) {
   // Snap Midtrans memuat domain yang berubah-ubah, jadi kebijakan di halaman checkout baru dipantau.
   const csp = pathname.startsWith('/checkout') ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy';
   return {
-    [csp]: policy,
+    [csp]: policy.map(directive => {
+      if (!analyticsEnabled) return directive;
+      if (directive.startsWith('script-src ')) return directive + ' https://www.googletagmanager.com';
+      if (directive.startsWith('connect-src ')) {
+        return directive + ' https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com';
+      }
+      return directive;
+    }).join('; '),
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',

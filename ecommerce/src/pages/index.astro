@@ -8,22 +8,22 @@ import { catalogFields, usesBallqishSchema, supabase } from '../lib/supabase';
 import { products as defaultProducts } from '../data/products';
 import { siteOrigin } from '../lib/site';
 import { b2bMinimum, contactChannel, store } from '../lib/store.mjs';
-import imgHero from '../assets/Pantofel_heroSection.jpg';
+import imgHero from '../assets/dashboard_ballqish2.webp';
 import imgBertali from '../assets/bertali-1280.webp';
 import imgNontali from '../assets/non_tali-1280.webp';
-import imgSol from '../assets/Sollembut.jpg';
-import imgProduksi from '../assets/tahap_produksi.jpg';
-import imgCraft3 from '../assets/Pantofel_3.jpg';
-import imgGrosir from '../assets/grosir2.jpg';
+import imgSol from '../assets/insole_ballqish.webp';
+import imgProduksi from '../assets/pekerja_Ballqish.webp';
+import imgCraft3 from '../assets/beranda-acara.webp';
+import imgGrosir from '../assets/grosir.webp';
 
 if (usesBallqishSchema) Astro.response.headers.set('Cache-Control', 'no-store');
 
 const whyItems = [
   {
     image: imgSol.src,
-    alt: 'Sol empuk dan anti licin Ballqish',
-    width: 500,
-    height: 650,
+    alt: 'Detail insole pantofel Ballqish',
+    width: imgSol.width,
+    height: imgSol.height,
     eyebrow: '01 — Nyamanan',
     title: 'Sol empuk & anti-licin',
     text: 'Outsole TPR fleksibel dan insole berpori penyerap tekanan, nyaman dipakai berdiri dan berjalan seharian penuh.',
@@ -32,8 +32,8 @@ const whyItems = [
   {
     image: imgProduksi.src,
     alt: 'Proses produksi sepatu oleh pengrajin Ballqish',
-    width: 736,
-    height: 1104,
+    width: imgProduksi.width,
+    height: imgProduksi.height,
     eyebrow: '02 — Harga',
     title: 'Harga langsung pengrajin',
     text: 'Produksi langsung dari tangan pengrajin Desa Sruni, Sidoarjo, tanpa perantara distributor, harga lebih terjangkau.',
@@ -41,9 +41,9 @@ const whyItems = [
   },
   {
     image: imgCraft3.src,
-    alt: 'Pemakaian di berbagai kesempatan',
-    width: 736,
-    height: 919,
+    alt: 'Pantofel bertali Ballqish saat dipakai',
+    width: imgCraft3.width,
+    height: imgCraft3.height,
     eyebrow: '03 — Fleksibel',
     title: 'Fleksibel untuk berbagai acara',
     text: 'Dari ruang kelas, kantor dinas, sidang skripsi, hingga acara keagamaan, satu sepatu untuk semua momen penting.',
@@ -449,8 +449,8 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
         <img
           src={imgGrosir.src}
           alt=""
-          width="736"
-          height="1308"
+          width={imgGrosir.width}
+          height={imgGrosir.height}
           loading="lazy"
           decoding="async"
           class="w-full h-full object-cover"
@@ -463,9 +463,9 @@ const articlesToShow = latestArticles.length > 0 || usesBallqishSchema ? latestA
         <div class="relative hidden lg:block min-h-[620px] bg-ink/30">
           <img
             src={imgGrosir.src}
-            alt="Detail sepatu Ballqish dengan sol merah"
-            width="736"
-            height="1308"
+            alt="Pantofel Ballqish untuk pesanan grosir"
+            width={imgGrosir.width}
+            height={imgGrosir.height}
             loading="lazy"
             decoding="async"
             class="absolute inset-0 w-full h-full object-cover"

@@ -3,7 +3,7 @@ import LegalLayout from '../layouts/LegalLayout.astro';
 import { contactChannel, store } from '../lib/store.mjs';
 const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data pribadi saya');
 ---
-<LegalLayout title="Kebijakan Privasi" updated="26 Desember 2026"
+<LegalLayout title="Kebijakan Privasi" updated="29 Desember 2026"
   description="Data pribadi yang diproses situs Ballqish, tujuannya, pihak yang membantu memprosesnya, dan cara menghapus akun.">
   <h2>Data yang kami proses</h2>
   <ul>
@@ -11,6 +11,7 @@ const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data 
     <li><strong>Pengiriman:</strong> nama penerima, nomor telepon, alamat, dan titik lokasi yang Anda simpan sendiri.</li>
     <li><strong>Pesanan:</strong> produk, ukuran, jumlah, nilai pesanan, dan status pengiriman.</li>
     <li><strong>Kunjungan artikel:</strong> jumlah pembaca per hari, tanpa identitas atau alamat IP.</li>
+    <li><strong>Statistik kunjungan:</strong> Google Analytics dapat memakai cookie untuk mengukur halaman publik yang dibuka, jenis perangkat, dan sumber kunjungan.</li>
     <li><strong>Di perangkat Anda:</strong> daftar favorit, keranjang, dan sesi masuk disimpan di browser.</li>
   </ul>
   <h2>Untuk apa data dipakai</h2>
@@ -18,7 +19,7 @@ const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data 
   <h2>Pihak yang membantu memproses data</h2>
   <ul>
     <li>Supabase untuk akun dan basis data, serta Cloudflare untuk menayangkan situs.</li>
-    <li>Google untuk pilihan masuk dengan Google dan penyediaan huruf.</li>
+    <li>Google untuk pilihan masuk, penyediaan huruf, dan pengukuran kunjungan. Anda dapat mengatur penggunaan cookie lewat pengaturan browser.</li>
     <li>OpenStreetMap dan ipwhois.app untuk peta serta perkiraan lokasi ketika Anda mengisi alamat.</li>
     <li>RajaOngkir, J&amp;T Express, dan Midtrans ketika pemesanan langsung di situs ini dibuka.</li>
   </ul>
