@@ -3,7 +3,7 @@ import LegalLayout from '../layouts/LegalLayout.astro';
 import { contactChannel, store } from '../lib/store.mjs';
 const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data pribadi saya');
 ---
-<LegalLayout title="Kebijakan Privasi" updated="26 Desember 2026"
+<LegalLayout title="Kebijakan Privasi" updated="29 Desember 2026"
   description="Data pribadi yang diproses situs Ballqish, tujuannya, pihak yang membantu memprosesnya, dan cara menghapus akun.">
   <h2>Data yang kami proses</h2>
   <ul>
@@ -11,17 +11,19 @@ const contact = contactChannel('Halo Ballqish, saya ingin bertanya tentang data 
     <li><strong>Pengiriman:</strong> nama penerima, nomor telepon, alamat, dan titik lokasi yang Anda simpan sendiri.</li>
     <li><strong>Pesanan:</strong> produk, ukuran, jumlah, nilai pesanan, dan status pengiriman.</li>
     <li><strong>Kunjungan artikel:</strong> jumlah pembaca per hari, tanpa identitas atau alamat IP.</li>
+    <li><strong>Statistik kunjungan:</strong> halaman yang dibuka, jenis perangkat, asal kunjungan, dan perkiraan kota, dicatat Google Analytics dengan cookie.</li>
     <li><strong>Di perangkat Anda:</strong> daftar favorit, keranjang, dan sesi masuk disimpan di browser.</li>
   </ul>
   <h2>Untuk apa data dipakai</h2>
-  <p>Data dipakai untuk mengelola akun, menghitung ongkos kirim, memproses dan mengirim pesanan, serta menjawab pertanyaan Anda. Kami tidak menjual data pribadi.</p>
+  <p>Data dipakai untuk mengelola akun, menghitung ongkos kirim, memproses dan mengirim pesanan, menjawab pertanyaan Anda, mengetahui halaman mana yang perlu diperbaiki, serta mengukur hasil iklan bila kami beriklan. Kami tidak menjual data pribadi.</p>
   <h2>Pihak yang membantu memproses data</h2>
   <ul>
     <li>Supabase untuk akun dan basis data, serta Cloudflare untuk menayangkan situs.</li>
-    <li>Google untuk pilihan masuk dengan Google dan penyediaan huruf.</li>
+    <li>Google untuk pilihan masuk dengan Google, penyediaan huruf, dan statistik kunjungan (Google Analytics). Anda dapat menolaknya dengan memblokir cookie di browser.</li>
     <li>OpenStreetMap dan ipwhois.app untuk peta serta perkiraan lokasi ketika Anda mengisi alamat.</li>
     <li>RajaOngkir, J&amp;T Express, dan Midtrans ketika pemesanan langsung di situs ini dibuka.</li>
   </ul>
+  <p>Bila kami beriklan di Google, email, nomor telepon, nama, dan alamat yang Anda isi di situs ini dapat dikirim ke Google dalam bentuk kode acak (hash). Google dapat mencocokkannya dengan akun Google Anda untuk mengukur hasil iklan. Hubungi kami bila Anda keberatan.</p>
   <p>Pembelian di Shopee mengikuti kebijakan privasi Shopee.</p>
   <h2>Hak Anda</h2>
   <p>Anda dapat meminta akses, perbaikan, atau penghapusan data pribadi sesuai Undang-Undang Nomor 27 Tahun 2022 tentang Pelindungan Data Pribadi. Hubungi kami melalui <a href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>.</p>

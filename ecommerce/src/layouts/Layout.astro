@@ -18,11 +18,21 @@ interface Props {
 const { title, description = store.description, image, type = 'website', noindex = false, preloadImage, jsonLd } = Astro.props;
 const canonical = siteOrigin + (Astro.url.pathname.replace(/\/$/, '') || '/');
 const shareImage = new URL(image || '/og-ballqish.jpg', siteOrigin).href;
+// Hanya di domain toko, agar uji lokal dan staging tidak masuk ke statistik.
+const googleTag = Astro.url.hostname === new URL(siteOrigin).hostname ? 'GTM-KB4S42FJ' : null;
 ---
 
 <!doctype html>
 <html lang="id">
 	<head>
+		{googleTag && <>
+			<script is:inline async src={`https://www.googletagmanager.com/gtm.js?id=${googleTag}`}></script>
+			<script is:inline>
+				window.dataLayer = window.dataLayer || [];
+				function gtag(){dataLayer.push(arguments);}
+				gtag('js', new Date());
+			</script>
+		</>}
 		<meta charset="UTF-8" />
 		<meta name="description" content={description} />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />

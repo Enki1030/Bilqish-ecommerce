@@ -39,6 +39,7 @@ test('rendered pages enforce the content policy except while checkout loads Snap
   assert.equal(securityHeaders('/checkout')['Content-Security-Policy'], undefined);
   assert.ok(securityHeaders('/checkout')['Content-Security-Policy-Report-Only']);
   assert.equal(securityHeaders('/')['X-Frame-Options'], 'DENY');
+  assert.match(securityHeaders('/')['Content-Security-Policy'], /script-src [^;]*googletagmanager\.com.*connect-src [^;]*google-analytics\.com/);
 });
 
 test('contact falls back to Instagram until a valid WhatsApp number is configured', () => {

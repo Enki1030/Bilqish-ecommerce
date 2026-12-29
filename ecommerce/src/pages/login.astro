@@ -55,7 +55,8 @@ import Footer from '../components/Footer.astro';
       </div>
 
       {/* Form */}
-      <form id="auth-form" class="mt-8 space-y-6">
+      {/* Tanpa action, Google Analytics mencatat alamat lengkap halaman, termasuk token sesi setelah tanda #. */}
+      <form id="auth-form" action="/login" class="mt-8 space-y-6">
         <div id="email-field">
           <label for="email" class="block text-[10px] uppercase tracking-[0.25em] text-ink/50 mb-2.5">Alamat Email</label>
           <input
